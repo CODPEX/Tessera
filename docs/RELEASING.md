@@ -48,3 +48,12 @@ Get-FileHash releases/Tessera-0.10.0-android-universal.apk -Algorithm SHA256
 ```
 
 `releases/SHA256SUMS.txt` 列出当前本地发布产物。`releases/` 中二进制不进入 Git 历史，GitHub Release 资产由工作流构建上传。
+
+也可运行仓库自带的 [发布校验脚本](../scripts/verify-release.ps1)，一次检查 SHA-256、APK v2/v3 签名、包名、版本与双 ABI：
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+.\scripts\verify-release.ps1 -Version 0.10.0 -BuildTools "C:\path\to\android-sdk\build-tools\37.0.0"
+```
+
+本机最终校验输出：`SHA256 OK 4ce0b3e68e1dcf7b1adf530cc9a8c9a7547cacae3a86f0d09c9cf42998a9b317`、`SIGNATURE OK APK Signature Scheme v2 + v3`、`METADATA OK com.codpex.tessera 0.10.0; arm64-v8a + x86_64`。GitHub 工作流另外使用 `actionlint v1.7.12` 校验通过（退出码 0）。
