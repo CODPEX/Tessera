@@ -68,6 +68,14 @@
 
 发布目录附 [SHA256SUMS.txt](releases/SHA256SUMS.txt)。**0.4.0 不应再安装**：它在 Android 真机上因缺少 rustls provider 无法启动，0.4.1 已修复。**从 0.5.0 升级到 0.6.0**：包名由 `studio.tessera.mobile` 改为 `com.codpex.tessera`，Android 会视作两个独立应用，不会继承旧令牌或数据。请安装 0.6.0 并重新配对（新包不会撤销旧授权）；确认新包可用后，可在旧包内断开或从电脑端「设备」移除旧设备，再卸载旧包。两包可并存，但从 0.6.0 起请以 `com.codpex.tessera` 为正式应用。
 
+### GitHub Actions 自动构建与发布
+
+仓库包含 [Android release 工作流](.github/workflows/android-release.yml)：推送与版本匹配的标签（例如 `v0.10.0`）或手动触发后，在干净的 Ubuntu runner 上安装 Android SDK/NDK/Rust targets，执行 Bridge 测试与前端构建，构建 `arm64-v8a + x86_64` universal APK，从仓库 Secrets 读取发布 keystore 完成对齐、签名与校验，重新打包匹配的 Bridge 插件，上传校验表和构建产物，并以 [版本更新说明](docs/releases/0.10.0.md) 创建 GitHub Release。
+
+- 需要的 Secrets 只有 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、可选 `ANDROID_KEY_PASSWORD`；完整步骤和本地复核命令见 [发布手册](docs/RELEASING.md)。
+- 仓库不包含 keystore、密码或 Base64；`app/src-tauri/signing/`、`.artifacts/`、原生构建缓存与 `releases/` 二进制均已忽略。
+- 当前本地已初始化 Git，分支 `main`，带标签 `v0.10.0`；本地签名产物与校验表是可复核的发布候选。**尚未配置远程 GitHub 仓库/Secrets 或推送标签，因此不能把“工作流已实际运行并发布线上 Release”写成已验证事实。**
+
 ### 1. 确认电脑端 Bridge 已启用
 
 Bridge 随 DSH 插件加载后监听 `0.0.0.0:8787`。**配对码只显示在仅回环的配对管理页**：在电脑上打开 [http://127.0.0.1:8788/tessera](http://127.0.0.1:8788/tessera) 查看局域网地址、八位码与可复制邀请。对局域网或公网地址直接访问 `/tessera` 配对页会得到 `PAIRING_LOCAL_ONLY`，不会把配对码展示给远端。
