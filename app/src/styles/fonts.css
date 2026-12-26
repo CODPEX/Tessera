@@ -1,0 +1,20 @@
+/* Tessera · typography
+   Self-hosted, offline-first, and bundled with the APK — no font CDN at runtime. */
+
+/* OPPO Sans 4.0 · variable (wght 100–700) · UI, prose and fine print */
+@font-face {
+  font-family: 'OPPO Sans 4.0';
+  src: url('../assets/fonts/oppo-sans-4.0-variable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+/* 阿里妈妈数黑体 Bold · display only · heroes and section titles */
+@font-face {
+  font-family: 'Alimama ShuHeiTi';
+  src: url('../assets/fonts/alimama-shu-heiti-bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}

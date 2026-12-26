@@ -1,0 +1,6 @@
+- insert:
+    - id: tessera-bridge
+      name: dsh-tessera-bridge
+      config:
+        listenPort: 8787
+# Tessera Bridge — native DSH capabilities for the mobile client.

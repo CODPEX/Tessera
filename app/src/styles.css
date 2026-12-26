@@ -1,0 +1,19 @@
+/* Tessera · 织光 — hand-tuned design system.
+   Tessera twilight: Alimama ShuHeiTi display type, OPPO Sans 4.0
+   interface type, calm charcoal surfaces and a violet-cobalt aurora crown.
+   Built on the smooth-capsule geometry; every surface below is bespoke. */
+@import './styles/fonts.css';
+@import './styles/base.css';
+@import './styles/surfaces.css';
+@import './styles/pairing.css';
+@import './styles/home.css';
+@import './styles/device.css';
+@import './styles/chat.css';
+@import './styles/markdown.css';
+@import './styles/responsive.css';
+@import './styles/astro.css';
+@import './styles/astro-experience.css';
+@import './styles/scanner.css';
+@import './styles/capabilities.css';
+@import './styles/onboarding.css';
+@import './styles/system.css';

@@ -1,0 +1,7 @@
+include ':app'
+
+apply from: 'tauri.settings.gradle'
+
+// Keep the Tauri Android library in the project's writable vendor tree.
+// Tauri CLI regenerates tauri.settings.gradle; this override runs after it.
+project(':tauri-android').projectDir = new File('E:/Projects/Tessera/app/src-tauri/vendor/tauri-android')

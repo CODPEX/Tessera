@@ -1,0 +1,42 @@
+# Dependencies & local tooling
+**/node_modules/
+**/target/
+.cache/
+.artifacts/
+
+# Frontend build output & local env
+app/dist/
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local signing material — never commit or upload these.
+app/src-tauri/signing/
+**/*.p12
+**/*.jks
+**/*.keystore
+**/keystore-password.txt
+**/keystore.properties
+!app/src-tauri/signing/.gitkeep
+
+# Native build output / machine-specific generated files
+**/.gradle/
+**/.kotlin/
+**/.cxx/
+**/build/
+**/local.properties
+**/.idea/
+app/src-tauri/gen/schemas/
+app/src-tauri/gen/android/.tauri/
+app/src-tauri/gen/android/tauri.settings.gradle
+app/src-tauri/gen/android/app/tauri.build.gradle.kts
+app/src-tauri/gen/android/app/proguard-tauri.pro
+app/src-tauri/gen/android/app/src/main/assets/tauri.conf.json
+app/src-tauri/gen/android/app/src/main/jniLibs/
+app/src-tauri/gen/android/app/src/main/java/**/generated/
+
+# Release binaries are reproducible assets, not source history.
+releases/*.apk
+releases/*.tgz
+releases/*.idsig
+releases/SHA256SUMS.txt

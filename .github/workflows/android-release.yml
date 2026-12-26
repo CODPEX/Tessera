@@ -1,0 +1,172 @@
+name: Tessera Android release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tessera-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build, sign and publish Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANDROID_API: '37'
+      ANDROID_BUILD_TOOLS: '37.0.0'
+      ANDROID_NDK_VERSION: '27.0.12077973'
+      SIGNING_ALIAS: tessera
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            plugin/package-lock.json
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK, build tools and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;${ANDROID_NDK_VERSION}"
+
+      - name: Set up Rust and Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Validate version, tests and frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./app/package.json').version")"
+          PLUGIN_VERSION="$(node -p "require('./plugin/package.json').version")"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match app version v${VERSION}"
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "PLUGIN_VERSION=${PLUGIN_VERSION}" >> "$GITHUB_ENV"
+          (cd plugin && npm ci && npm test && npm run check)
+          (cd app && npm ci && npm run build)
+          chmod +x app/src-tauri/gen/android/gradlew
+
+      - name: Build signed-ready universal Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NDK_HOME="${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}"
+          export ANDROID_NDK_HOME="${NDK_HOME}"
+          cd app
+          npx tauri android build --apk --target aarch64 --target x86_64 --ci
+
+      - name: Sign, align and inspect APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Configure ANDROID_KEYSTORE_BASE64 as a repository secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Configure ANDROID_KEYSTORE_PASSWORD as a repository secret}"
+          : "${ANDROID_KEY_PASSWORD:=$ANDROID_KEYSTORE_PASSWORD}"
+          BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS}"
+          UNSIGNED="app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk"
+          test -f "$UNSIGNED"
+          mkdir -p release-assets
+
+          install -m 600 /dev/null "$RUNNER_TEMP/ks.pass"
+          install -m 600 /dev/null "$RUNNER_TEMP/key.pass"
+          trap 'rm -f "$RUNNER_TEMP/ks.pass" "$RUNNER_TEMP/key.pass"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.pass"
+          printf '%s' "$ANDROID_KEY_PASSWORD" > "$RUNNER_TEMP/key.pass"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tessera-release.p12"
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/tessera-aligned.apk"
+          OUTPUT="release-assets/Tessera-${VERSION}-android-universal.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/tessera-release.p12" --ks-type PKCS12 \
+            --ks-key-alias "$SIGNING_ALIAS" \
+            --ks-pass "file:$RUNNER_TEMP/ks.pass" --key-pass "file:$RUNNER_TEMP/key.pass" \
+            --out "$OUTPUT" "$RUNNER_TEMP/tessera-aligned.apk"
+          rm -f "$RUNNER_TEMP/tessera-release.p12" "$RUNNER_TEMP/tessera-aligned.apk"
+
+          "$BUILD_TOOLS/zipalign" -c -p 4 "$OUTPUT"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$OUTPUT"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$OUTPUT")"
+          echo "$BADGING" | grep -E '^package:|^native-code:|^sdkVersion:|^targetSdkVersion:'
+          echo "$BADGING" | grep -q "versionName='${VERSION}'"
+          echo "$BADGING" | grep -q 'arm64-v8a'
+          echo "$BADGING" | grep -q 'x86_64'
+
+      - name: Pack matching DSH bridge plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd plugin && npm pack --pack-destination "$GITHUB_WORKSPACE/release-assets" >/dev/null)
+          test -f "release-assets/dsh-tessera-bridge-${PLUGIN_VERSION}.tgz"
+          (cd release-assets && sha256sum "Tessera-${VERSION}-android-universal.apk" "dsh-tessera-bridge-${PLUGIN_VERSION}.tgz" > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/${VERSION}.md"
+          if [[ ! -f "$NOTES" ]]; then
+            echo "::error::Missing release notes at ${NOTES}"
+            exit 1
+          fi
+          cp "$NOTES" "$RUNNER_TEMP/release-notes.md"
+          {
+            echo
+            echo "## 发布校验"
+            echo
+            echo '```text'
+            cat release-assets/SHA256SUMS.txt
+            echo '```'
+          } >> "$RUNNER_TEMP/release-notes.md"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tessera-${{ env.VERSION }}-android
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Tessera v${{ env.VERSION }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: release-assets/*
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true

@@ -1,0 +1,410 @@
+/* Tessera 0.6 — camera pairing.
+   A quiet darkroom around the viewfinder, available in both app themes.
+   The QR reader is entirely local; this layer only styles its presentation. */
+
+.pair-scan {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 54px;
+  margin: 0 0 11px;
+  padding: 7px 10px 7px 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: 18px;
+  color: var(--fg);
+  background:
+    radial-gradient(90% 180% at 0% 15%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    var(--accent-soft);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.22s var(--ease-spring), border-color 0.22s, background 0.22s;
+}
+.pair-scan:hover { border-color: color-mix(in srgb, var(--accent) 44%, transparent); }
+.pair-scan:active { transform: scale(0.975); }
+.pair-scan:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pair-scan__icon {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff) 0%, var(--accent) 48%, color-mix(in srgb, var(--accent) 70%, #31245f) 100%);
+  box-shadow: 0 8px 16px -9px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.pair-scan__copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.pair-scan__copy strong { color: var(--fg); font-size: 11.5px; font-weight: 650; line-height: 1.4; letter-spacing: -0.012em; }
+.pair-scan__copy small { overflow: hidden; color: var(--fg-2); font-size: 9px; font-weight: 460; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.pair-scan__arrow {
+  display: grid;
+  flex: 0 0 28px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  transition: transform 0.24s var(--ease-out), background 0.24s;
+}
+.pair-scan:hover .pair-scan__arrow { transform: translateX(2px); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.pair-manual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 1px 12px;
+  color: var(--muted);
+  font-size: 8.8px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+.pair-manual span { flex: 1 1 auto; height: 1px; background: var(--line); }
+:root[data-theme] .pair-card__head { margin-bottom: 14px; }
+
+/* ── Immersive viewfinder ─────────────────────────────────────────────── */
+.qr-scanner {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #f5f4fb;
+  background: #08080e;
+  font-family: var(--font-sans);
+  isolation: isolate;
+  -webkit-overflow-scrolling: touch;
+}
+.qr-scanner__aura {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 40% at 5% -4%, rgba(107, 86, 206, 0.38) 0%, rgba(77, 68, 148, 0.08) 52%, transparent 78%),
+    radial-gradient(100% 42% at 100% 0%, rgba(54, 105, 214, 0.32) 0%, transparent 74%),
+    linear-gradient(180deg, #11101c 0%, #08080e 48%, #08080e 100%);
+}
+.qr-scanner__inner {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: min(100%, 440px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(17px + var(--safe-top, env(safe-area-inset-top))) 24px calc(14px + var(--safe-bottom, env(safe-area-inset-bottom)));
+}
+.qr-scanner__top { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.qr-scanner__back {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  color: #f2f2fa;
+  background: rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.22s var(--ease-spring), background 0.22s;
+}
+.qr-scanner__back:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.13); }
+.qr-scanner__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #dee0f0;
+  font-size: 10px;
+  font-weight: 620;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.qr-scanner__brand i { width: 5px; height: 5px; border-radius: 50%; background: #88aaff; box-shadow: 0 0 0 4px rgba(136, 170, 255, 0.11); }
+.qr-scanner__brand em { color: #73788f; font-style: normal; }
+.qr-scanner__local {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  margin-left: auto;
+  padding: 5px 9px;
+  border: 1px solid rgba(126, 218, 184, 0.16);
+  border-radius: 999px;
+  color: #9edcc7;
+  background: rgba(66, 180, 142, 0.08);
+  font-size: 8.5px;
+  font-weight: 540;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.qr-scanner__copy { margin: 20px 1px 17px; animation: qrScannerRise 0.5s 0.05s var(--ease-out) both; }
+.qr-scanner__copy .eyebrow { margin-bottom: 7px; color: #979bb9; font-size: 8px; letter-spacing: 0.2em; }
+.qr-scanner__copy h2 {
+  margin: 0 0 9px;
+  color: #f8f7fd;
+  font-family: var(--font-display);
+  font-size: clamp(27px, 8.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.022em;
+}
+.qr-scanner__copy h2 span { color: #83a9ff; }
+.qr-scanner__copy p { max-width: 34em; margin: 0; color: #a7a9bc; font-size: 11.5px; font-weight: 420; line-height: 1.75; }
+
+.qr-scanner__viewport {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, calc(45dvh * 0.94), 352px);
+  aspect-ratio: 1 / 1.06;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid rgba(193, 203, 255, 0.19);
+  border-radius: 31px;
+  background:
+    radial-gradient(90% 90% at 50% 41%, #1a1a29 0%, #0d0d16 66%, #08080e 100%);
+  box-shadow:
+    0 34px 68px -28px rgba(0, 0, 0, 0.83),
+    0 0 0 1px rgba(255, 255, 255, 0.035) inset,
+    0 0 52px -26px rgba(90, 125, 255, 0.42);
+  animation: qrScannerRise 0.55s 0.09s var(--ease-out) both;
+}
+.qr-scanner__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #10101a;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+.qr-scanner__viewport.is-scanning .qr-scanner__video { opacity: 1; }
+.qr-scanner__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(7, 8, 16, 0.62) 0%, transparent 21%, transparent 76%, rgba(7, 8, 16, 0.74) 100%),
+    radial-gradient(ellipse at center, transparent 42%, rgba(6, 7, 17, 0.38) 100%);
+}
+.qr-scanner__reticle {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  display: grid;
+  width: 71%;
+  aspect-ratio: 1;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.qr-scanner__corner {
+  position: absolute;
+  width: 27px;
+  height: 27px;
+  border: 0 solid #d7e2ff;
+  filter: drop-shadow(0 0 6px rgba(145, 181, 255, 0.6));
+  transition: opacity 0.3s;
+}
+.qr-scanner__corner--tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 12px; }
+.qr-scanner__corner--tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 12px; }
+.qr-scanner__corner--bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 12px; }
+.qr-scanner__corner--br { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; border-bottom-right-radius: 12px; }
+.qr-scanner__beam {
+  position: absolute;
+  top: 11%;
+  left: 7%;
+  width: 86%;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent 0%, rgba(145, 190, 255, 0.6) 18%, #e3eeff 50%, rgba(145, 190, 255, 0.6) 82%, transparent 100%);
+  box-shadow: 0 0 14px 2px rgba(111, 163, 255, 0.64);
+  animation: qrBeam 2.5s cubic-bezier(0.42, 0, 0.32, 1) infinite alternate;
+}
+.qr-scanner__starting {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  color: #d8d9e8;
+  background: rgba(19, 19, 31, 0.78);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.qr-scanner__starting .spinner { border-color: rgba(255, 255, 255, 0.2); border-top-color: #a8c1ff; }
+.qr-scanner__failure {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(86%, 286px);
+  padding: 16px 15px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  border-radius: 23px;
+  background: rgba(18, 18, 30, 0.83);
+  box-shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  text-align: center;
+  -webkit-backdrop-filter: blur(17px);
+  backdrop-filter: blur(17px);
+  pointer-events: auto;
+}
+.qr-scanner__failure-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  margin-bottom: 8px;
+  border-radius: 15px;
+  color: #c1ccff;
+  background: linear-gradient(145deg, rgba(105, 126, 232, 0.28), rgba(94, 110, 180, 0.1));
+}
+.qr-scanner__failure h3 { margin: 0 0 5px; color: #f2f1fa; font-size: 14px; font-weight: 640; line-height: 1.4; letter-spacing: -0.012em; }
+.qr-scanner__failure p { margin: 0; color: #aeb0c5; font-size: 10.3px; line-height: 1.72; }
+.qr-scanner__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border: 1px solid rgba(194, 208, 255, 0.16);
+  border-radius: 999px;
+  color: #f1f3ff;
+  background: rgba(118, 139, 238, 0.18);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 560;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.qr-scanner__retry:active { transform: scale(0.96); }
+.qr-scanner__viewport:is(.is-denied, .is-unavailable, .is-error) .qr-scanner__corner { opacity: 0.18; filter: none; }
+.qr-scanner__viewport:is(.is-denied, .is-unavailable, .is-error) .qr-scanner__shade { background: radial-gradient(ellipse at 50% 40%, rgba(55, 66, 118, 0.3) 0%, transparent 65%); }
+.qr-scanner__status {
+  position: absolute;
+  bottom: 13px;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  color: #dfe3f4;
+  background: rgba(12, 13, 24, 0.66);
+  font-size: 9px;
+  font-weight: 490;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.qr-scanner__status-dot { width: 5px; height: 5px; border-radius: 50%; background: #8890aa; }
+.qr-scanner__status-dot.is-scanning { background: #82e3bf; box-shadow: 0 0 0 3px rgba(130, 227, 191, 0.14); animation: qrPulse 1.7s ease-in-out infinite; }
+.qr-scanner__status-dot.is-starting { background: #a7bfff; animation: qrPulse 1.2s ease-in-out infinite; }
+.qr-scanner__status-dot:is(.is-denied, .is-unavailable, .is-error) { background: #f2a678; }
+
+.qr-scanner__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(100%, 352px);
+  min-height: 50px;
+  margin: 13px auto 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 16px;
+  color: #bebfd2;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 10.5px;
+  font-weight: 420;
+  line-height: 1.65;
+  transition: border-color 0.25s, background 0.25s, color 0.25s;
+}
+.qr-scanner__notice-icon { display: grid; flex: 0 0 26px; place-items: center; width: 26px; height: 26px; border-radius: 9px; color: #9bb8ff; background: rgba(102, 133, 232, 0.14); }
+.qr-scanner__notice p { margin: 3px 0 0; }
+.qr-scanner__notice.is-error { border-color: rgba(255, 152, 168, 0.23); color: #ffdce2; background: rgba(180, 66, 92, 0.13); }
+.qr-scanner__notice.is-error .qr-scanner__notice-icon { color: #ffbdc8; background: rgba(230, 95, 118, 0.17); }
+.qr-scanner__manual {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  min-height: 42px;
+  margin-top: 2px;
+  padding: 8px 14px;
+  border: 0;
+  color: #e1e4f7;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 540;
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s, opacity 0.2s;
+}
+.qr-scanner__manual:active { opacity: 0.62; }
+.qr-scanner__privacy { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: auto; color: #71758b; font-size: 9px; font-weight: 430; line-height: 1.55; letter-spacing: 0.01em; white-space: nowrap; }
+
+@keyframes qrScannerRise { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes qrBeam { from { top: 10%; opacity: 0.55; } 24% { opacity: 1; } to { top: 90%; opacity: 0.7; } }
+@keyframes qrPulse { 50% { opacity: 0.46; } }
+
+@media (max-height: 760px) {
+  /* On short phones the native safe-area inset + the new scan action used to
+     push the manual submit below the first viewport. Tighten only the embedded
+     pairing stage so the complete form, including its submit, still arrives
+     in one composed view. */
+  .oobe-step--connect { padding-top: 12px; }
+  .oobe-step--connect .oobe-kicker { margin-bottom: 5px; }
+  .oobe-step--connect .oobe-heading { margin-bottom: 8px; font-size: 35px; }
+  .oobe-step--connect .oobe-lead { line-height: 1.65; }
+  .oobe-pair { margin-top: 10px; }
+  :root[data-theme] .oobe-pair .pair-card.glass { padding-top: 16px; padding-bottom: 12px; }
+  :root[data-theme] .oobe-pair .pair-card__head { margin-bottom: 10px; }
+  .oobe-pair .pair-scan { min-height: 50px; margin-bottom: 8px; padding-top: 5px; padding-bottom: 5px; }
+  .oobe-pair .pair-manual { margin-bottom: 8px; }
+  :root[data-theme] .oobe-pair .pair-input { height: 46px; }
+  :root[data-theme] .oobe-pair .code-cell { height: 38px; }
+  .qr-scanner__inner { padding-top: calc(10px + var(--safe-top, env(safe-area-inset-top))); padding-bottom: calc(8px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+  .qr-scanner__top { min-height: 36px; }
+  .qr-scanner__back { width: 37px; height: 37px; }
+  .qr-scanner__copy { margin-top: 12px; margin-bottom: 11px; }
+  .qr-scanner__copy h2 { margin-bottom: 6px; font-size: 28px; }
+  .qr-scanner__copy p { font-size: 10.8px; line-height: 1.62; }
+  .qr-scanner__viewport { width: min(100%, calc(45dvh * 0.94), 330px); border-radius: 27px; }
+  .qr-scanner__notice { margin-top: 10px; padding: 8px 11px; }
+  .qr-scanner__manual { min-height: 37px; }
+}
+@media (max-width: 350px) {
+  .qr-scanner__inner { padding-right: 19px; padding-left: 19px; }
+  .qr-scanner__local { display: none; }
+  .qr-scanner__copy h2 { font-size: 26px; }
+  .pair-scan__copy small { max-width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-scanner__copy, .qr-scanner__viewport { animation: none; }
+  .qr-scanner__beam, .qr-scanner__status-dot { animation: none; }
+}

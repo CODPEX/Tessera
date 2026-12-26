@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="shell" x1=".08" y1="0" x2=".92" y2="1">
+      <stop offset="0" stop-color="#2c2460"/><stop offset=".48" stop-color="#191633"/><stop offset="1" stop-color="#0b0b1c"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3edff"/><stop offset=".52" stop-color="#cfc2ff"/><stop offset="1" stop-color="#efbfe0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1=".1" y1="0" x2=".9" y2="1">
+      <stop offset="0" stop-color="#fffaff"/><stop offset=".48" stop-color="#e5d7ff"/><stop offset="1" stop-color="#ffb6d9"/>
+    </linearGradient>
+  </defs>
+  <rect x="36" y="36" width="952" height="952" rx="244" fill="url(#shell)"/>
+  <rect x="53" y="53" width="918" height="918" rx="228" fill="none" stroke="url(#rim)" stroke-width="22"/>
+  <rect x="252" y="262" width="520" height="170" rx="85" fill="url(#ink)"/>
+  <rect x="415" y="455" width="194" height="305" rx="97" fill="url(#ink)" opacity=".88"/>
+</svg>

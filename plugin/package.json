@@ -1,0 +1,37 @@
+{
+  "name": "dsh-tessera-bridge",
+  "version": "0.3.0",
+  "description": "Tessera Bridge — connect your phone to DeepSeek Harness over LAN or an encrypted public tunnel.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "tessera", "remote", "mobile"],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.1.7-rc.1"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check lib/server.js && node --check lib/remote.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.4.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}

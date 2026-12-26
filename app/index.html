@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (() => {
+        let stored = null
+        try { stored = localStorage.getItem('tessera.theme.v1') } catch { /* storage unavailable */ }
+        const preference = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system'
+        const query = new URLSearchParams(location.search).get('theme')
+        const forced = query === 'light' || query === 'dark' ? query : null
+        const resolved = forced || (preference === 'dark' || (preference === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+        document.documentElement.dataset.theme = resolved
+        document.documentElement.style.colorScheme = resolved
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#09090b' : '#f3f3f5')
+      })()
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <title>Tessera · 织光</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
