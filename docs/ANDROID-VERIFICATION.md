@@ -186,6 +186,8 @@
 
 > 0.10.0 为统一设计系统：新增 `app/src/styles/system.css`，将首页、聊天、设备、设置、关于、共享 Sheet、模型与「更多」弹层、OOBE 与扫码统一为纸白／石墨中性色与松石绿单一强调色；全站 OPPO Sans，去掉 Aurora、装饰光晕、紫蓝渐变标题和大营销标题。Chrome 审计了暗／亮每个主要屏及子页面，无报错。OOBE 连接部分的扫码与手动表单统一为细边框实色卡片，360/390/411 与 320×568 暗亮回归均无横向溢出，步骤条已完成状态保持可见。最终签名 APK 为 universal（arm64-v8a+x86_64），v2/v3 校验通过；本轮仅浏览器视觉与交互回归，未重新安装到 Android 模拟器。
 
+> 0.11.0 根据最新审美方向恢复并强化更具 AstroBox 气质的光感层次：极光页首、玻璃与高光边缘、展示级标题，以及贯穿主操作、发送键、快捷建议、分段控件、状态胶囊与弹窗按钮的 Smooth Capsule 连续曲率。移除 0.10.0 的扁平覆盖层，保留扫码优先、小屏自适应和务实文案；OOBE 大标题回归阿里妈妈数黑体，正文与控件为 OPPO Sans 4.0。暗／亮全部主要页面及 320–411px OOBE 浏览器回归通过，最终 Android universal APK 已构建签名，v2/v3 校验通过；本轮未重新安装 Android 模拟器。
+
 ### 本轮完成
 
 - 前端生产构建通过；Android universal（`arm64-v8a` + `x86_64`）构建退出码 0，APK v2/v3 签名校验通过。包名 `com.codpex.tessera`，`versionName=0.7.0`、`versionCode=7000`，确认原生 Manifest 含 `CAMERA`、`RECORD_AUDIO`、`MODIFY_AUDIO_SETTINGS`。

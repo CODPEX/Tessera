@@ -44,7 +44,7 @@
 .oobe--quiet .oobe-heading {
   margin: 0 0 14px;
   color: var(--fg);
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-weight: 720;
   letter-spacing: -0.045em;
 }
