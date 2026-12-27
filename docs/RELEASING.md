@@ -17,7 +17,7 @@ git push origin v0.11.0
 1. 在干净的 Ubuntu runner 安装 Node.js 24、Java 17、Android SDK 37 / build-tools 37.0.0 / NDK 27.0.12077973、Rust stable 与两个 Android Rust target。
 2. 运行 Bridge 测试与检查、前端生产构建，并执行 `scripts/publish-dshmarket.mjs --validate-only` 检查 npm 包内容与 dshmarket 模板。
 3. 用 Tauri 构建含 `arm64-v8a`、`x86_64` 的 universal APK。
-4. 从 Secrets 读取 keystore，对齐、签名，校验 APK v2/v3、包名、版本、ABI。
+4. 对齐并校验包名、版本、ABI。`publish=true` 时强制从 Secrets 读取 keystore 并校验 APK v2/v3；`publish=false` 且尚未配置签名 Secrets 时，生成带 `unsigned` 标识的验证 APK。
 5. 打包匹配的 Bridge 插件，生成 `SHA256SUMS.txt`，上传 Actions artifact。
 6. 用 `docs/releases/<version>.md` 作为更新说明，创建或更新同名 GitHub Release，并上传 APK、Bridge tgz、校验表。
 7. 把插件发布到 npm；若该插件版本已存在则跳过，避免重复发布。npm 包使用 GitHub OIDC provenance。

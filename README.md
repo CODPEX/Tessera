@@ -255,7 +255,7 @@ git tag -a v0.11.0 -m "Tessera 0.11.0"
 git push origin v0.11.0
 ```
 
-手动运行工作流时默认只上传 Actions artifact；勾选 `publish` 才会对外发布。
+手动运行工作流时默认只上传 Actions artifact；没有签名 Secrets 时会生成带 `unsigned` 标识的验证 APK。勾选 `publish` 才会强制签名并对外发布 Release、npm 包和 dshmarket 目录 PR。
 
 ### GitHub Secrets
 
