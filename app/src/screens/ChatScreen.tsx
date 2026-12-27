@@ -8,15 +8,17 @@ import { cn } from '../lib/utils'
 import { LogoMark } from '../components/Brand'
 import { Icon, type IconName } from '../components/Icon'
 import { Markdown } from '../components/Markdown'
-import { CapsuleButton, CapsulePill, IconButton, Orb, Sheet, Spinner, StatusDot } from '../components/ui'
+import { AccentTitle, CapsuleButton, CapsulePill, IconButton, Orb, Sheet, Spinner, StatusDot } from '../components/ui'
 import { ApprovalDialog, ModelPickerSheet, MoreFloatingMenu, prettyTool } from '../components/ChatExtras'
 import { bytesToBase64, VoiceError, VoiceRecorder } from '../lib/recorder'
+import { bi, useTr } from '../lib/i18n'
 
 interface ChatScreenProps {
   connection: Connection
   session: SessionSummary
   onBack: () => void
   onSessionPatch: (id: string, patch: Partial<SessionSummary>) => void
+  onForkSession: (atSeq?: number) => Promise<string>
   onSessionExpired: () => void
   onToast: (text: string, tone?: 'default' | 'success' | 'error') => void
 }
@@ -56,7 +58,9 @@ function clock(at?: number) {
 }
 
 function toolLabel(message: ChatMessage) {
-  return message.name ? (TOOL_LABELS[message.name] || message.name) : '工具调用'
+  if (!message.name) return bi('工具调用', 'Tool call')
+  if (bi('中文', 'English') === 'English') return prettyTool(message.name, true)
+  return TOOL_LABELS[message.name] || message.name
 }
 
 function toolIcon(message: ChatMessage): IconName {
@@ -72,6 +76,7 @@ function ThinkingDots() {
 }
 
 function ToolRow({ message }: { message: ChatMessage }) {
+  const t = useTr()
   return (
     <div className={cn('tool-row', `tool-row--${message.status || 'running'}`)}>
       <div className="tool-row__rail"><span className="tool-row__line tool-row__line--top" /><span className="tool-row__icon"><Icon name={toolIcon(message)} size={15} /></span><span className="tool-row__line tool-row__line--bottom" /></div>
@@ -81,7 +86,7 @@ function ToolRow({ message }: { message: ChatMessage }) {
           {message.hint && <span className="tool-row__hint">{message.hint}</span>}
         </div>
         <span className="tool-row__status">
-          {message.status === 'done' ? <><Icon name="check" size={13} /><span>完成</span></> : message.status === 'error' ? <><Icon name="alert" size={13} /><span>出错</span></> : <><Spinner className="spinner--xs" /><span>执行中</span></>}
+          {message.status === 'done' ? <><Icon name="check" size={13} /><span>{t('完成', 'Done')}</span></> : message.status === 'error' ? <><Icon name="alert" size={13} /><span>{t('出错', 'Error')}</span></> : <><Spinner className="spinner--xs" /><span>{t('执行中', 'Running')}</span></>}
         </span>
       </div>
     </div>
@@ -91,22 +96,23 @@ function ToolRow({ message }: { message: ChatMessage }) {
 /** A long agent turn can contain dozens of tool calls. Keep them together as
  *  one quiet progress card; the detailed trail stays one tap away. */
 function ToolGroup({ messages }: { messages: ChatMessage[] }) {
+  const t = useTr()
   const [open, setOpen] = useState(false)
   const active = messages.some((message) => message.status === 'running')
   const errors = messages.filter((message) => message.status === 'error').length
   const latest = [...messages].reverse().find((message) => message.status === 'running') || messages[messages.length - 1]
   const label = active
-    ? `正在执行 ${messages.length} 项操作`
+    ? t(`正在执行 ${messages.length} 项操作`, `Running ${messages.length} ${messages.length === 1 ? 'action' : 'actions'}`)
     : errors > 0
-      ? `已完成 ${messages.length} 项操作 · ${errors} 项出错`
-      : `已完成 ${messages.length} 项操作`
+      ? t(`已完成 ${messages.length} 项操作 · ${errors} 项出错`, `${messages.length} actions finished · ${errors} failed`)
+      : t(`已完成 ${messages.length} 项操作`, `${messages.length} ${messages.length === 1 ? 'action' : 'actions'} finished`)
   return (
     <div className={cn('tool-group', open && 'is-open', active && 'is-active')}>
       <button type="button" className="tool-group__summary" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
         <span className="tool-group__icon"><Icon name={active ? toolIcon(latest) : 'layers'} size={17} /></span>
         <span className="tool-group__copy">
           <span className="tool-group__title">{label}</span>
-          <span className="tool-group__hint">{active ? '智能体正在电脑上处理，点按查看进度' : '点按查看完整操作记录'}{latest?.hint ? ` · ${latest.hint}` : ''}</span>
+          <span className="tool-group__hint">{active ? t('智能体正在电脑上处理，点按查看进度', 'The agent is working on your computer. Tap to view progress.') : t('点按查看完整操作记录', 'Tap to view the full action log')}{latest?.hint ? ` · ${latest.hint}` : ''}</span>
         </span>
         <span className="tool-group__trail">
           {active ? <Spinner className="spinner--xs" /> : <span className="tool-group__check"><Icon name="check" size={12} /></span>}
@@ -124,13 +130,15 @@ function ToolGroup({ messages }: { messages: ChatMessage[] }) {
 
 function dateDividerLabel() {
   try {
-    return `今天 · ${new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())}`
+    const en = bi('中文', 'English') === 'English'
+    return `${en ? 'Today' : '今天'} · ${new Intl.DateTimeFormat(en ? 'en' : 'zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())}`
   } catch {
-    return '今天'
+    return bi('今天', 'Today')
   }
 }
 
-export function ChatScreen({ connection, session, onBack, onSessionPatch, onSessionExpired, onToast }: ChatScreenProps) {
+export function ChatScreen({ connection, session, onBack, onSessionPatch, onForkSession, onSessionExpired, onToast }: ChatScreenProps) {
+  const t = useTr()
   const [transcript, setTranscript] = useState<Transcript>({
     sessionId: session.id,
     title: session.title,
@@ -180,6 +188,10 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
   const [renaming, setRenaming] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
   const [stopping, setStopping] = useState(false)
+  const [forkOpen, setForkOpen] = useState(false)
+  const [forkSeq, setForkSeq] = useState<number | undefined>(undefined)
+  const [forking, setForking] = useState(false)
+  const [forkError, setForkError] = useState('')
 
   const [atBottom, setAtBottom] = useState(true)
   const [headerElevated, setHeaderElevated] = useState(false)
@@ -215,6 +227,14 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     void loadModels()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, base, token])
+
+  // Opening from a long, scrolled session list must always anchor the chat
+  // navigation bar at the top of the viewport.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    document.documentElement.scrollTop = 0
+    document.body.scrollTop = 0
+  }, [])
 
   useEffect(() => () => {
     for (const url of previews.current) URL.revokeObjectURL(url)
@@ -328,7 +348,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
       if (disposed) return
       if (retries.current >= 4) {
         setStreamState('offline')
-        setStreamError((prev) => prev || '实时连接中断了，请检查网络后重试。')
+      setStreamError((prev) => prev || t('实时连接中断了，请检查网络后重试。', 'The live connection was interrupted. Check your network and try again.'))
         return
       }
       retries.current += 1
@@ -379,9 +399,9 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
   const messages = transcript.messages
   const last = messages[messages.length - 1]
   const lastTextLength = last?.text?.length || 0
-  const title = transcript.title || session.title || '新的会话'
+  const title = transcript.title || session.title || t('新的会话', 'New chat')
   const modelName = transcript.model ? transcript.model.split('/').at(-1) || transcript.model : ''
-  const workspace = transcript.workspace || session.workspace || '工作区'
+  const workspace = transcript.workspace || session.workspace || t('工作区', 'Workspace')
   const activeSelection = transcript.selection || modelCatalog?.default || null
   const activeModel = modelCatalog?.groups.find((group) => group.id === activeSelection?.provider)?.models.find((model) => model.id === activeSelection?.model)
   const modelDisplayName = (id: string) => modelCatalog?.groups.flatMap((group) => group.models).find((model) => model.id === id)?.name || id.split('/').at(-1) || id
@@ -416,6 +436,21 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     bottomRef.current = true
     setAtBottom(true)
   }
+
+  useEffect(() => {
+    const keepComposerContextVisible = () => {
+      requestAnimationFrame(() => {
+        const el = scroller.current
+        if (el && bottomRef.current) el.scrollTop = el.scrollHeight
+      })
+    }
+    window.addEventListener('tessera:viewport-changed', keepComposerContextVisible)
+    window.visualViewport?.addEventListener('resize', keepComposerContextVisible)
+    return () => {
+      window.removeEventListener('tessera:viewport-changed', keepComposerContextVisible)
+      window.visualViewport?.removeEventListener('resize', keepComposerContextVisible)
+    }
+  }, [])
 
   const resize = () => {
     const el = textarea.current
@@ -508,15 +543,15 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     const existingBytes = pendingFiles.reduce((sum, item) => sum + item.file.size, 0)
     let bytes = existingBytes
     for (const file of Array.from(files)) {
-      if (pendingFiles.length + accepted.length >= 20) { rejected = '单条消息最多添加 20 个附件。'; break }
-      if (kind === 'image' && !imageTypes.includes(file.type)) { rejected = '仅支持 PNG、JPG、WebP 或 GIF 图片。'; continue }
-      if (kind === 'video' && !file.type.startsWith('video/')) { rejected = '请选择视频文件。'; continue }
-      if (file.size <= 0) { rejected = '空文件不能上传。'; continue }
-      if (bytes + file.size > 256 * 1024 * 1024) { rejected = '附件总大小不能超过 256 MB。'; break }
+      if (pendingFiles.length + accepted.length >= 20) { rejected = t('单条消息最多添加 20 个附件。', 'A message can include up to 20 attachments.'); break }
+      if (kind === 'image' && !imageTypes.includes(file.type)) { rejected = t('仅支持 PNG、JPG、WebP 或 GIF 图片。', 'Only PNG, JPG, WebP, or GIF images are supported.'); continue }
+      if (kind === 'video' && !file.type.startsWith('video/')) { rejected = t('请选择视频文件。', 'Choose a video file.'); continue }
+      if (file.size <= 0) { rejected = t('空文件不能上传。', 'Empty files cannot be uploaded.'); continue }
+      if (bytes + file.size > 256 * 1024 * 1024) { rejected = t('附件总大小不能超过 256 MB。', 'Attachments cannot exceed 256 MB in total.'); break }
       bytes += file.size
       const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined
       if (previewUrl) previews.current.add(previewUrl)
-      accepted.push({ id: `file-${Date.now()}-${Math.random().toString(36).slice(2)}`, file, kind: kind === 'image' ? 'image' : 'file', name: file.name || (kind === 'image' ? '图片' : '视频'), progress: 0, status: 'ready', previewUrl })
+      accepted.push({ id: `file-${Date.now()}-${Math.random().toString(36).slice(2)}`, file, kind: kind === 'image' ? 'image' : 'file', name: file.name || (kind === 'image' ? t('图片', 'Image') : t('视频', 'Video')), progress: 0, status: 'ready', previewUrl })
     }
     if (accepted.length) setPendingFiles((previous) => [...previous, ...accepted])
     if (rejected) setAttachmentsError(rejected)
@@ -552,14 +587,14 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
         const text = result.text.trim()
         if (text) {
           setInput((previous) => previous.trim() ? `${previous.trimEnd()} ${text}` : text)
-          onToast('语音已转成文字，确认后发送', 'success')
+      onToast(t('语音已转成文字，确认后发送', 'Voice transcribed. Review it before sending.'), 'success')
           requestAnimationFrame(() => { resize(); textarea.current?.focus() })
         } else {
-          setVoiceError('没有听清，再说一次试试。')
+      setVoiceError(t('没有听清，再说一次试试。', 'Did not catch that. Try speaking again.'))
         }
       } catch (rawError) {
         const code = rawError instanceof VoiceError ? rawError.code : ''
-        setVoiceError(code === 'permission' ? '需要麦克风权限才能语音输入，请在系统设置中允许。' : code === 'empty' ? '录音太短了，再按住多说一会儿。' : toTesseraError(rawError).message)
+      setVoiceError(code === 'permission' ? t('需要麦克风权限才能语音输入，请在系统设置中允许。', 'Microphone permission is required for voice input. Allow it in system settings.') : code === 'empty' ? t('录音太短了，再按住多说一会儿。', 'The recording was too short. Hold longer and speak again.') : toTesseraError(rawError).message)
       } finally {
         setTranscribing(false)
       }
@@ -568,7 +603,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     try {
       const catalog = await getSpeechCatalog(connection)
       if (!catalog || !catalog.providers?.length) {
-        setVoiceError('电脑端 DSH 还没有启用语音识别服务，仍可用键盘输入。')
+      setVoiceError(t('电脑端 DSH 还没有启用语音识别服务，仍可用键盘输入。', 'Speech recognition is not enabled in DSH yet. You can still type.'))
         return
       }
       const next = new VoiceRecorder()
@@ -579,7 +614,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
       setRecording(true)
     } catch (rawError) {
       if (rawError instanceof VoiceError) {
-        setVoiceError(rawError.code === 'permission' ? '需要麦克风权限才能语音输入，请在系统设置中允许。' : rawError.code === 'missing' ? '没有找到可用的麦克风。' : '当前设备无法录音，请改用键盘输入。')
+      setVoiceError(rawError.code === 'permission' ? t('需要麦克风权限才能语音输入，请在系统设置中允许。', 'Microphone permission is required for voice input. Allow it in system settings.') : rawError.code === 'missing' ? t('没有找到可用的麦克风。', 'No available microphone was found.') : t('当前设备无法录音，请改用键盘输入。', 'This device cannot record audio. Please use the keyboard.'))
       } else {
         setVoiceError(toTesseraError(rawError).message)
       }
@@ -602,7 +637,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
       const selected = await selectSessionModel(connection, sessionId, selection)
       setTranscript((previous) => ({ ...previous, selection: selected, model: selected.model }))
       onSessionPatch(sessionId, { model: selected.model })
-      onToast(changedModel ? `已切换到 ${modelDisplayName(selected.model)}` : '推理强度已更新', 'success')
+      onToast(changedModel ? t(`已切换到 ${modelDisplayName(selected.model)}`, `Switched to ${modelDisplayName(selected.model)}`) : t('推理强度已更新', 'Reasoning effort updated'), 'success')
     } catch (rawError) {
       setModelsError(toTesseraError(rawError).message)
     } finally {
@@ -617,12 +652,12 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     try {
       await respondApproval(connection, waitingApproval.id, decision)
       setTranscript((previous) => ({ ...previous, approvals: (previous.approvals || []).filter((item) => item.id !== waitingApproval.id) }))
-      onToast(decision === 'allowed-once' ? `已允许本次${prettyTool(waitingApproval.toolName)}操作` : '已拒绝这次敏感操作', 'success')
+      onToast(decision === 'allowed-once' ? t(`已允许本次${prettyTool(waitingApproval.toolName)}操作`, `Allowed this ${prettyTool(waitingApproval.toolName, true)} call`) : t('已拒绝这次敏感操作', 'Sensitive action denied'), 'success')
     } catch (rawError) {
       const err = toTesseraError(rawError)
       if (err.code === 'APPROVAL_CLOSED') {
         setTranscript((previous) => ({ ...previous, approvals: (previous.approvals || []).filter((item) => item.id !== waitingApproval.id) }))
-        onToast('这次审批已结束', 'default')
+      onToast(t('这次审批已结束', 'This approval has ended'), 'default')
       } else {
         setApprovalError(err.message)
       }
@@ -645,14 +680,38 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
     setRenameOpen(true)
   }
 
+  const openFork = (seq?: number) => {
+    setMoreOpen(false)
+    setForkSeq(seq)
+    setForkError('')
+    setForkOpen(true)
+  }
+
+  const confirmFork = async () => {
+    if (forking) return
+    setForking(true)
+    setForkError('')
+    try {
+      await onForkSession(forkSeq)
+      setForkOpen(false)
+      onToast(t('已从所选位置创建独立分支', 'Created an independent fork from this point'), 'success')
+    } catch (rawError) {
+      const err = toTesseraError(rawError)
+      setForkError(err.message)
+      if (err.code === 'UNAUTHORIZED') onSessionExpired()
+    } finally {
+      setForking(false)
+    }
+  }
+
   const confirmRename = async () => {
     const next = renameValue.trim()
     if (!next) {
-      setRenameError('标题不能为空。')
+      setRenameError(t('标题不能为空。', 'The title cannot be empty.'))
       return
     }
     if (next.length > 90) {
-      setRenameError('标题不能超过 90 个字符。')
+      setRenameError(t('标题不能超过 90 个字符。', 'The title cannot exceed 90 characters.'))
       return
     }
     setRenaming(true)
@@ -662,7 +721,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
       setTranscript((previous) => ({ ...previous, title: next }))
       onSessionPatch(sessionId, { title: next })
       setRenameOpen(false)
-      onToast('会话已重命名', 'success')
+      onToast(t('会话已重命名', 'Chat renamed'), 'success')
     } catch (rawError) {
       const err = toTesseraError(rawError)
       setRenameError(err.message)
@@ -684,7 +743,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
         messages: previous.messages.filter((message) => message.id !== 'live'),
       }))
       onSessionPatch(sessionId, { running: false, updatedAt: Date.now() })
-      onToast('已请求停止当前任务', 'success')
+      onToast(t('已请求停止当前任务', 'Requested to stop the current task'), 'success')
     } catch (rawError) {
       const err = toTesseraError(rawError)
       onToast(err.message, 'error')
@@ -697,17 +756,17 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
   const copyConversation = async () => {
     const plain = messages
       .filter((message) => message.role !== 'tool' && message.text)
-      .map((message) => `${message.role === 'user' ? '你' : 'Tessera'}\n${message.text}`)
+      .map((message) => `${message.role === 'user' ? t('你', 'You') : 'Tessera'}\n${message.text}`)
       .join('\n\n')
     if (!plain) return
     const ok = await copyText(plain)
     setMoreOpen(false)
-    onToast(ok ? '对话内容已复制' : '复制失败，请稍后再试', ok ? 'success' : 'error')
+      onToast(ok ? t('对话内容已复制', 'Conversation copied') : t('复制失败，请稍后再试', 'Copy failed. Try again shortly.'), ok ? 'success' : 'error')
   }
 
   const copyMessage = async (message: ChatMessage) => {
     const ok = await copyText(message.text || '')
-    onToast(ok ? '回应已复制' : '复制失败，请稍后再试', ok ? 'success' : 'error')
+      onToast(ok ? t('回应已复制', 'Response copied') : t('复制失败，请稍后再试', 'Copy failed. Try again shortly.'), ok ? 'success' : 'error')
   }
 
   const contextLine = useMemo(() => [workspace, modelName].filter(Boolean).join(' · '), [workspace, modelName])
@@ -716,30 +775,30 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
       <div className="chat-ambient" aria-hidden="true"><span /><span /><span /></div>
 
       <header className="chat-header glass">
-        <IconButton icon="arrow-left" label="返回会话列表" tone="plain" onClick={onBack} />
+            <IconButton icon="arrow-left" label={t('返回会话列表', 'Back to chats')} tone="plain" onClick={onBack} />
         <div className="chat-header__title">
           <div className="chat-header__name">{title}</div>
           <div className="chat-header__meta">
-            {running && <><StatusDot /><span className="chat-header__working">正在工作</span><span>·</span></>}
+          {running && <><StatusDot /><span className="chat-header__working">{t('正在工作', 'Working')}</span><span>·</span></>}
             <span>{contextLine || 'DeepSeek Harness'}</span>
           </div>
         </div>
-        {!fatal && <IconButton icon="edit" label="重命名会话" tone="plain" size="sm" onClick={openRename} />}
-        <IconButton icon="more" label="更多会话操作" tone="plain" onClick={() => setMoreOpen(true)} />
+          {!fatal && <IconButton icon="edit" label={t('重命名会话', 'Rename chat')} tone="plain" size="sm" onClick={openRename} />}
+          <IconButton icon="more" label={t('更多会话操作', 'More chat actions')} tone="plain" onClick={() => setMoreOpen(true)} />
       </header>
 
       {streamState === 'reconnecting' && (
-        <div className="chat-banner chat-banner--soft" role="status"><Spinner className="spinner--xs" /><span>连接有些波动，正在重新同步…</span></div>
+          <div className="chat-banner chat-banner--soft" role="status"><Spinner className="spinner--xs" /><span>{t('连接有些波动，正在重新同步…', 'Connection is unstable. Resyncing…')}</span></div>
       )}
       {streamState === 'offline' && streamError && (
         <div className="chat-banner chat-banner--error" role="alert">
           <Icon name="wifi" size={15} /><span>{streamError}</span>
-          {(!fatal || messages.length > 0) && <button type="button" onClick={manualRetry}>重试</button>}
+          {(!fatal || messages.length > 0) && <button type="button" onClick={manualRetry}>{t('重试', 'Retry')}</button>}
         </div>
       )}
       {running && streamState === 'live' && (
         <div className="chat-livebar">
-          <span className="chat-livebar__inner"><span className="live-bars"><i /><i /><i /><i /></span>智能体正在电脑上为你工作，你可以随时<span>插话引导</span></span>
+          <span className="chat-livebar__inner"><span className="live-bars"><i /><i /><i /><i /></span>{t('智能体正在电脑上为你工作，你可以随时', 'The agent is working on your computer. You can ')}<span>{t('插话引导', 'steer it')}</span>{t('', ' at any time.')}</span>
         </div>
       )}
 
@@ -749,14 +808,14 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
             {messages.length > 0 && (
               <div className="chat-day"><span />{dateDividerLabel()}<span /></div>
             )}
-            {transcript.hasMore && <div className="chat-earlier"><CapsulePill icon="clock">仅显示最近的消息</CapsulePill></div>}
+          {transcript.hasMore && <div className="chat-earlier"><CapsulePill icon="clock">{t('仅显示最近的消息', 'Showing recent messages only')}</CapsulePill></div>}
 
             {loading && messages.length === 0 && (
-              <div className="chat-loading" aria-label="正在载入会话">
+            <div className="chat-loading" aria-label={t('正在载入会话', 'Loading chat')}>
                 <div className="chat-loading__head"><LogoMark size={34} /><div><div className="skeleton skeleton--short" /><div className="skeleton skeleton--line" /></div></div>
                 <div className="chat-loading__bubble skeleton" />
                 <div className="chat-loading__bubble chat-loading__bubble--wide skeleton" />
-                <div className="chat-loading__note"><Spinner className="spinner--xs" />正在与 DSH 同步对话…</div>
+            <div className="chat-loading__note"><Spinner className="spinner--xs" />{t('正在与 DSH 同步对话…', 'Syncing conversation with DSH…')}</div>
               </div>
             )}
 
@@ -765,18 +824,18 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                 <div className="chat-empty chat-empty--fatal">
                   <div className="chat-retry-art"><span /><Icon name="refresh" size={24} /></div>
                   <div className="eyebrow">CONNECTION INTERRUPTED</div>
-                  <h2>暂时没能打开这个会话。</h2>
-                  <p>它可能还在电脑上同步，或已被移除。<br />稍等片刻，再同步一次试试。</p>
+            <h2><AccentTitle text={t('暂时没能打开这个会话。', 'Could not open this chat.')} accent={t('会话。', 'chat.')} /></h2>
+            <p>{t('它可能还在电脑上同步，或已被移除。', 'It may still be syncing on your computer or may have been removed.')}<br />{t('稍等片刻，再同步一次试试。', 'Wait a moment and try syncing again.')}</p>
                   <div className="chat-empty__retry">
-                    <CapsuleButton variant="primary" size="md" icon="refresh" onClick={manualRetry}>重新同步会话</CapsuleButton>
+            <CapsuleButton variant="primary" size="md" icon="refresh" onClick={manualRetry}>{t('重新同步会话', 'Sync chat again')}</CapsuleButton>
                   </div>
                 </div>
               ) : (
                 <div className="chat-empty">
                   <div className="chat-empty__visual"><Orb /><span className="chat-empty__halo" /></div>
                   <div className="eyebrow">A FRESH CANVAS</div>
-                  <h2>这一刻，只差一个想法。</h2>
-                  <p>在下方写下你的问题或任务，<br />电脑上的 DSH 会立刻开始为你工作。</p>
+            <h2><AccentTitle text={t('这一刻，只差一个想法。', 'One idea is all it takes.')} accent={t('一个想法。', 'idea.')} /></h2>
+            <p>{t('在下方写下你的问题或任务，', 'Write a question or task below,')}<br />{t('电脑上的 DSH 会立刻开始为你工作。', 'and DSH on your computer will get to work.')}</p>
                   <div className="chat-empty__context"><span><Icon name="folder" size={13} />{workspace}</span>{modelName && <span><Icon name="sparkle" size={13} />{modelName}</span>}</div>
                 </div>
               )
@@ -792,14 +851,17 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                           {message.attachments.map((file, fileIndex) => (
                             <div key={`${file.name}-${fileIndex}`} className="msg__file">
                               <span><Icon name={file.type === 'image' ? 'image' : 'video'} size={15} /></span>
-                              <div><strong>{file.name}</strong><small>{file.type === 'image' ? '图片' : '视频 / 文件'}{file.bytes ? ` · ${sizeLabel(file.bytes)}` : ''}</small></div>
+            <div><strong>{file.name}</strong><small>{file.type === 'image' ? t('图片', 'Image') : t('视频 / 文件', 'Video / file')}{file.bytes ? ` · ${sizeLabel(file.bytes)}` : ''}</small></div>
                             </div>
                           ))}
                         </div>
                       )}
                       {message.text && <Markdown text={message.text} />}
                     </div>
-                    <div className="msg__meta msg__meta--user">{clock(message.at)}<span>·</span>你</div>
+                    <div className="msg__meta msg__meta--user">
+              {clock(message.at)}<span>·</span>{t('你', 'You')}
+              {typeof message.seq === 'number' && <button type="button" className="msg__branch" onClick={() => openFork(message.seq)}><Icon name="layers" size={12} />{t('从这里分支', 'Fork from here')}</button>}
+                    </div>
                   </article>
                 )
               }
@@ -813,7 +875,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
 
               const isLive = message.id === 'live'
               const isThinking = isLive && (!message.text || message.thinking)
-              const statusLabel = message.phase === 'acting' ? '正在调用工具' : message.thinking ? '正在思考' : '正在生成回应'
+              const statusLabel = message.phase === 'acting' ? t('正在调用工具', 'Calling tools') : message.thinking ? t('正在思考', 'Thinking') : t('正在生成回应', 'Responding')
               const toolPending = running && !isLive && index === messages.length - 1 && message.streaming
               return (
                 <article key={message.id} className={cn('msg msg--assistant', isLive && 'is-live')}>
@@ -821,7 +883,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                     <span className="msg__avatar"><LogoMark size={26} /></span>
                     <span className="msg__author-name">Tessera</span>
                     <span className="msg__author-time">{clock(message.at)}</span>
-                    {isLive && <span className="msg__live-tag"><span className="status-dot status-dot--live" />实时</span>}
+                {isLive && <span className="msg__live-tag"><span className="status-dot status-dot--live" />{t('实时', 'Live')}</span>}
                   </div>
                   {message.text ? (
                     <>
@@ -833,7 +895,8 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                       )}
                       {!isLive && message.text && (
                         <div className="msg__actions">
-                          <button type="button" className="msg__copy" onClick={() => void copyMessage(message)}><Icon name="copy" size={13} />复制</button>
+                  <button type="button" className="msg__copy" onClick={() => void copyMessage(message)}><Icon name="copy" size={13} />{t('复制', 'Copy')}</button>
+                  {typeof message.seq === 'number' && <button type="button" className="msg__copy" onClick={() => openFork(message.seq)}><Icon name="layers" size={13} />{t('从这里分支', 'Fork from here')}</button>}
                         </div>
                       )}
                     </>
@@ -844,7 +907,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                       <ThinkingDots />
                     </div>
                   ) : (
-                    <div className="msg__generating"><ThinkingDots /><span>{toolPending ? '正在整理想法' : '正在准备回应'}</span></div>
+                <div className="msg__generating"><ThinkingDots /><span>{toolPending ? t('正在整理想法', 'Organizing thoughts') : t('正在准备回应', 'Preparing a response')}</span></div>
                   )}
                 </article>
               )
@@ -853,7 +916,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
             {running && !messages.some((message) => message.id === 'live') && !messages.some((message) => message.role === 'tool' && message.status === 'running') && !loading && (
               <div className="msg msg--assistant msg--waiting">
                 <div className="msg__author"><span className="msg__avatar"><LogoMark size={26} /></span><span className="msg__author-name">Tessera</span></div>
-                <div className="msg__thinking"><span className="msg__thinking-orb"><span /></span><span className="msg__thinking-text">正在思考下一步</span><ThinkingDots /></div>
+                <div className="msg__thinking"><span className="msg__thinking-orb"><span /></span><span className="msg__thinking-text">{t('正在思考下一步', 'Thinking through the next step')}</span><ThinkingDots /></div>
               </div>
             )}
 
@@ -861,7 +924,7 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
           </div>
         </div>
 
-        <button type="button" className={cn('scroll-bottom', !atBottom && messages.length > 0 && 'is-visible')} aria-label="回到最新消息" onClick={() => scrollToBottom('smooth')}>
+              <button type="button" className={cn('scroll-bottom', !atBottom && messages.length > 0 && 'is-visible')} aria-label={t('回到最新消息', 'Jump to latest message')} onClick={() => scrollToBottom('smooth')}>
           <Icon name="arrow-up" size={18} />
           {running && <span className="scroll-bottom__dot" />}
         </button>
@@ -873,10 +936,11 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
           running={running}
           hasCopy={messages.some((message) => message.role !== 'tool' && Boolean(message.text))}
           hasAttachments={pendingFiles.length > 0}
-          context={<><span><Icon name="folder" size={12} />{workspace}</span><span><Icon name="cpu" size={12} />{activeSelection ? modelDisplayName(activeSelection.model) : '默认模型'}</span></>}
+            context={<><span><Icon name="folder" size={12} />{workspace}</span><span><Icon name="cpu" size={12} />{activeSelection ? modelDisplayName(activeSelection.model) : t('默认模型', 'Default model')}</span></>}
           onClose={() => setMoreOpen(false)}
           onAction={(action) => {
             if (action === 'rename') openRename()
+            else if (action === 'fork') openFork()
             else if (action === 'resync') { setMoreOpen(false); manualRetry() }
             else if (action === 'copy') void copyConversation()
             else if (action === 'stop') { setMoreOpen(false); setStopOpen(true) }
@@ -886,30 +950,30 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
         {(attachmentsError || voiceError) && (
           <div className="composer-error" role="alert">
             <Icon name="alert" size={14} /><span>{attachmentsError || voiceError}</span>
-            <button type="button" aria-label="关闭提示" onClick={() => { setAttachmentsError(''); setVoiceError('') }}><Icon name="close" size={12} /></button>
+            <button type="button" aria-label={t('关闭提示', 'Dismiss')} onClick={() => { setAttachmentsError(''); setVoiceError('') }}><Icon name="close" size={12} /></button>
           </div>
         )}
-        {sendError && <div className="composer-error" role="alert"><Icon name="alert" size={14} /><span>{sendError}</span><button type="button" onClick={() => setSendError('')} aria-label="关闭提示"><Icon name="close" size={12} /></button></div>}
+            {sendError && <div className="composer-error" role="alert"><Icon name="alert" size={14} /><span>{sendError}</span><button type="button" onClick={() => setSendError('')} aria-label={t('关闭提示', 'Dismiss')}><Icon name="close" size={12} /></button></div>}
         <div className="chat-composer glass">
           {(recording || transcribing) && (
             <div className={`voice-strip${recording ? ' is-recording' : ''}`} role="status">
-              <button type="button" className="voice-strip__cancel" aria-label="取消录音" disabled={transcribing} onClick={() => void cancelRecording()}><Icon name="close" size={14} /></button>
+              <button type="button" className="voice-strip__cancel" aria-label={t('取消录音', 'Cancel recording')} disabled={transcribing} onClick={() => void cancelRecording()}><Icon name="close" size={14} /></button>
               <span className="voice-orb">{recording ? <><i /><i /><i /><i /><i /></> : <Spinner className="spinner--xs" />}</span>
               <div className="voice-strip__copy">
-                <strong>{transcribing ? '正在识别语音…' : '正在聆听'}</strong>
-                <small>{transcribing ? '正在交给你电脑上的 DSH 转写' : `${String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:${String(recordingSeconds % 60).padStart(2, '0')} · 点按麦克风完成`}</small>
+              <strong>{transcribing ? t('正在识别语音…', 'Transcribing…') : t('正在聆听', 'Listening')}</strong>
+              <small>{transcribing ? t('正在交给你电脑上的 DSH 转写', 'Sending audio to DSH for transcription') : `${String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:${String(recordingSeconds % 60).padStart(2, '0')} · ${t('点按麦克风完成', 'Tap the microphone when done')}`}</small>
               </div>
-              {recording && <button type="button" className="voice-strip__done" onClick={() => void toggleRecording()}>完成</button>}
+              {recording && <button type="button" className="voice-strip__done" onClick={() => void toggleRecording()}>{t('完成', 'Done')}</button>}
             </div>
           )}
           {pendingFiles.length > 0 && (
-            <div className="composer-files" aria-label="待发送附件">
+            <div className="composer-files" aria-label={t('待发送附件', 'Pending attachments')}>
               {pendingFiles.map((item) => (
                 <div key={item.id} className={`composer-file${item.status === 'failed' ? ' is-failed' : ''}${item.kind === 'image' ? ' is-image' : ''}`}>
                   {item.kind === 'image' && item.previewUrl ? <img src={item.previewUrl} alt="" /> : <span className="composer-file__glyph"><Icon name={item.kind === 'image' ? 'image' : 'video'} size={20} /></span>}
                   {item.status === 'uploading' && <span className="composer-file__progress" style={{ width: `${Math.round(item.progress * 100)}%` }} />}
                   <div className="composer-file__badge"><Icon name={item.status === 'uploading' ? 'arrow-up' : item.status === 'uploaded' ? 'check' : item.status === 'failed' ? 'alert' : item.kind === 'image' ? 'image' : 'video'} size={11} /><span>{item.name}</span></div>
-                  <button type="button" aria-label={`移除 ${item.name}`} disabled={sending || item.status === 'uploading'} onClick={() => removePendingFile(item.id)}><Icon name="close" size={11} /></button>
+                <button type="button" aria-label={t(`移除 ${item.name}`, `Remove ${item.name}`)} disabled={sending || item.status === 'uploading'} onClick={() => removePendingFile(item.id)}><Icon name="close" size={11} /></button>
                 </div>
               ))}
             </div>
@@ -921,24 +985,24 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
             onChange={(event) => { setInput(event.target.value); setSendError(''); resize() }}
             onKeyDown={onKeyDown}
             rows={1}
-            placeholder={fatal ? '连接已中断，请返回后重试' : running ? (mode === 'steer' ? '插话引导，让它调整方向…' : '再发一条，排进当前任务队列…') : '继续这个会话…'}
-            aria-label="发送消息给 DSH"
+              placeholder={fatal ? t('连接已中断，请返回后重试', 'Connection lost. Go back and try again.') : running ? (mode === 'steer' ? t('插话引导，让它调整方向…', 'Steer the agent and redirect the work…') : t('再发一条，排进当前任务队列…', 'Add another message to the queue…')) : t('继续这个会话…', 'Continue this chat…')}
+              aria-label={t('发送消息给 DSH', 'Send a message to DSH')}
             disabled={fatal || recording}
             maxLength={32000}
           />
-          <div className="composer-tools" aria-label="输入工具">
+              <div className="composer-tools" aria-label={t('输入工具', 'Message tools')}>
             <div className="composer-tools__left">
-              <button type="button" className="composer-tool" aria-label="添加图片" title="添加图片" disabled={fatal || sending || recording} onClick={() => chooseFiles('image')}><Icon name="image" size={18} /></button>
-              <button type="button" className="composer-tool" aria-label="添加视频" title="添加视频" disabled={fatal || sending || recording} onClick={() => chooseFiles('video')}><Icon name="video" size={18} /></button>
-              <button type="button" className={cn('composer-tool composer-tool--mic', recording && 'is-recording')} aria-label={recording ? '完成录音' : '语音输入'} aria-pressed={recording} title={recording ? '完成录音' : '语音输入'} disabled={fatal || sending || transcribing} onClick={() => void toggleRecording()}>{transcribing ? <Spinner className="spinner--xs" /> : <Icon name="mic" size={18} />}{recording && <span className="composer-tool__pulse" />}</button>
-              <button type="button" className={cn('composer-tool', moreOpen && 'is-active')} aria-label="更多 DSH 能力" aria-haspopup="dialog" aria-expanded={moreOpen} title="更多" onClick={() => { setMoreOpen((value) => !value); setModelsOpen(false) }}><Icon name="sliders" size={18} /></button>
+                <button type="button" className="composer-tool" aria-label={t('添加图片', 'Add image')} title={t('添加图片', 'Add image')} disabled={fatal || sending || recording} onClick={() => chooseFiles('image')}><Icon name="image" size={18} /></button>
+                <button type="button" className="composer-tool" aria-label={t('添加视频', 'Add video')} title={t('添加视频', 'Add video')} disabled={fatal || sending || recording} onClick={() => chooseFiles('video')}><Icon name="video" size={18} /></button>
+                <button type="button" className={cn('composer-tool composer-tool--mic', recording && 'is-recording')} aria-label={recording ? t('完成录音', 'Finish recording') : t('语音输入', 'Voice input')} aria-pressed={recording} title={recording ? t('完成录音', 'Finish recording') : t('语音输入', 'Voice input')} disabled={fatal || sending || transcribing} onClick={() => void toggleRecording()}>{transcribing ? <Spinner className="spinner--xs" /> : <Icon name="mic" size={18} />}{recording && <span className="composer-tool__pulse" />}</button>
+                <button type="button" className={cn('composer-tool', moreOpen && 'is-active')} aria-label={t('更多 DSH 能力', 'More DSH actions')} aria-haspopup="dialog" aria-expanded={moreOpen} title={t('更多', 'More')} onClick={() => { setMoreOpen((value) => !value); setModelsOpen(false) }}><Icon name="sliders" size={18} /></button>
             </div>
             <div className="composer-tools__right">
-              <button type="button" className="composer-pill composer-pill--model" disabled={fatal} title="选择模型" onClick={() => { setModelsOpen(true); setMoreOpen(false); if (!modelCatalog && !modelsLoading) void loadModels() }}>
-                <Icon name="cpu" size={13} /><span>{activeSelection ? modelDisplayName(activeSelection.model) : '选择模型'}</span><Icon name="chevron-down" size={11} />
+                <button type="button" className="composer-pill composer-pill--model" disabled={fatal} title={t('选择模型', 'Choose model')} onClick={() => { setModelsOpen(true); setMoreOpen(false); if (!modelCatalog && !modelsLoading) void loadModels() }}>
+                  <Icon name="cpu" size={13} /><span>{activeSelection ? modelDisplayName(activeSelection.model) : t('选择模型', 'Choose model')}</span><Icon name="chevron-down" size={11} />
               </button>
-              <button type="button" className="composer-pill composer-pill--effort" disabled={fatal} title="推理强度" onClick={() => { setModelsOpen(true); setMoreOpen(false); if (!modelCatalog && !modelsLoading) void loadModels() }}>
-                <Icon name="brain" size={14} /><span>{effortName || (modelCatalog && activeModel && !activeModel.reasoning ? '固定' : activeSelection?.reasoningEffort || '推理')}</span>
+                <button type="button" className="composer-pill composer-pill--effort" disabled={fatal} title={t('推理强度', 'Reasoning effort')} onClick={() => { setModelsOpen(true); setMoreOpen(false); if (!modelCatalog && !modelsLoading) void loadModels() }}>
+                  <Icon name="brain" size={14} /><span>{effortName || (modelCatalog && activeModel && !activeModel.reasoning ? t('固定', 'Fixed') : activeSelection?.reasoningEffort || t('推理', 'Reasoning'))}</span>
               </button>
             </div>
           </div>
@@ -951,27 +1015,27 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
                 icon={mode === 'steer' ? 'bolt' : 'layers'}
                 className="mode-chip"
                 onClick={() => setMode((current) => (current === 'queue' ? 'steer' : 'queue'))}
-                title={mode === 'steer' ? '当前：插话引导。点击切换为排队发送。' : '当前：排队发送。点击切换为插话引导。'}
-                aria-label={`发送方式：${mode === 'steer' ? '插话引导' : '排队发送'}，点击切换`}
+            title={mode === 'steer' ? t('当前：插话引导。点击切换为排队发送。', 'Current: steer. Tap to switch to queue.') : t('当前：排队发送。点击切换为插话引导。', 'Current: queue. Tap to switch to steer.')}
+            aria-label={mode === 'steer' ? t('发送方式：插话引导，点击切换', 'Send mode: steer. Tap to switch.') : t('发送方式：排队发送，点击切换', 'Send mode: queue. Tap to switch.')}
               >
-                {mode === 'steer' ? '插话引导' : '排队发送'}
+              {mode === 'steer' ? t('插话引导', 'Steer') : t('排队发送', 'Queue')}
               </CapsuleButton>
             ) : (
-              <span className="chat-composer__hint"><Icon name="sparkle" size={13} /><span>Enter 发送 · Shift + Enter 换行</span></span>
+              null
             )}
             <div className="chat-composer__actions">
               {running && !fatal && (
-                <button type="button" className="chat-stop" aria-label="停止当前任务" onClick={() => setStopOpen(true)}><Icon name="stop" size={13} /></button>
+              <button type="button" className="chat-stop" aria-label={t('停止当前任务', 'Stop current task')} onClick={() => setStopOpen(true)}><Icon name="stop" size={13} /></button>
               )}
               <SmoothCapsule className={cn('chat-send', !canSubmit && 'is-disabled')} capHeight={44} blur={12} tint="transparent" highlight>
-                <button type="button" className="chat-send__btn" onClick={() => void submit()} disabled={!canSubmit} aria-label="发送消息">
+              <button type="button" className="chat-send__btn" onClick={() => void submit()} disabled={!canSubmit} aria-label={t('发送消息', 'Send message')}>
                   {sending ? <span className="spinner spinner--sm" /> : <Icon name="arrow-up" size={19} strokeWidth={2.1} />}
                 </button>
               </SmoothCapsule>
             </div>
           </div>
         </div>
-        <div className="chat-composer__sign"><Icon name="lock" size={10} /><span>由你的 DSH 桌面处理 · 内容留在本地</span></div>
+        <div className="chat-composer__sign"><Icon name="lock" size={10} /><span>{t('由你的 DSH 桌面处理 · 内容留在本地', 'Processed by your DSH desktop · Content stays local')}</span></div>
       </div>
 
       <ModelPickerSheet
@@ -988,8 +1052,8 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
 
       {waitingApproval && <ApprovalDialog approval={waitingApproval} busy={approvalBusy} error={approvalError} onDecision={(decision) => void answerApproval(decision)} />}
 
-      <Sheet open={renameOpen} title="重命名会话" eyebrow="SESSION TITLE" onClose={() => !renaming && setRenameOpen(false)}>
-        <label className="rename-label" htmlFor="rename-title">会话标题</label>
+        <Sheet open={renameOpen} title={t('重命名会话', 'Rename chat')} eyebrow="SESSION TITLE" onClose={() => !renaming && setRenameOpen(false)}>
+          <label className="rename-label" htmlFor="rename-title">{t('会话标题', 'Chat title')}</label>
         <div className={cn('rename-input', renameError && 'has-error')}>
           <input
             id="rename-title"
@@ -997,24 +1061,42 @@ export function ChatScreen({ connection, session, onBack, onSessionPatch, onSess
             onChange={(event) => { setRenameValue(event.target.value); setRenameError('') }}
             maxLength={90}
             autoFocus
-            placeholder="给这段对话起个名字"
+            placeholder={t('给这段对话起个名字', 'Name this conversation')}
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void confirmRename() } }}
           />
           <span>{renameValue.length}/90</span>
         </div>
         {renameError && <div className="form-error is-visible" role="alert"><Icon name="alert" size={15} /><span>{renameError}</span></div>}
         <div className="sheet-actions">
-          <CapsuleButton variant="soft" size="lg" block onClick={() => setRenameOpen(false)} disabled={renaming}>取消</CapsuleButton>
-          <CapsuleButton variant="primary" size="lg" block icon="check" onClick={() => void confirmRename()} busy={renaming}>保存标题</CapsuleButton>
+            <CapsuleButton variant="soft" size="lg" block onClick={() => setRenameOpen(false)} disabled={renaming}>{t('取消', 'Cancel')}</CapsuleButton>
+            <CapsuleButton variant="primary" size="lg" block icon="check" onClick={() => void confirmRename()} busy={renaming}>{t('保存标题', 'Save title')}</CapsuleButton>
         </div>
       </Sheet>
 
-      <Sheet open={stopOpen} title="停止当前任务？" eyebrow="STOP RUNNING TASK" onClose={() => !stopping && setStopOpen(false)}>
-        <div className="confirm-visual confirm-visual--stop"><span className="confirm-visual__pulse" /><Icon name="stop" size={30} /></div>
-        <p className="sheet-lead sheet-lead--center">DSH 会尽快停止正在进行的思考与工具调用。已经完成的内容会保留在这段对话里，你可以稍后继续。</p>
+        <Sheet open={forkOpen} title={t('创建分支会话', 'Fork conversation')} eyebrow="FORK CONVERSATION" onClose={() => !forking && setForkOpen(false)}>
+        <div className="fork-visual"><span><Icon name="layers" size={24} /></span></div>
+        <p className="sheet-lead sheet-lead--center">
+          {forkSeq === undefined
+            ? t('分支会保留当前会话已经完成的上下文，原会话不受影响；之后两条会话可以各自继续。', 'The fork keeps the context completed so far. The original stays unchanged, and both chats can continue independently.')
+            : t('分支会保留到这里为止的全部上下文，并成为一条独立会话；原会话不会改变。', 'The fork keeps all context up to this point and becomes an independent chat. The original stays unchanged.')}
+        </p>
+        <div className="fork-context">
+          <span><Icon name="folder" size={13} />{workspace}</span>
+              <span><Icon name="message" size={13} />{forkSeq === undefined ? t('最新完整进度', 'Latest complete state') : t(`消息位置 #${forkSeq}`, `Message #${forkSeq}`)}</span>
+        </div>
+        {forkError && <div className="form-error is-visible" role="alert"><Icon name="alert" size={15} /><span>{forkError}</span></div>}
         <div className="sheet-actions">
-          <CapsuleButton variant="soft" size="lg" block onClick={() => setStopOpen(false)} disabled={stopping}>继续运行</CapsuleButton>
-          <CapsuleButton variant="danger" size="lg" block icon="stop" onClick={() => void confirmStop()} busy={stopping}>停止任务</CapsuleButton>
+            <CapsuleButton variant="soft" size="lg" block onClick={() => setForkOpen(false)} disabled={forking}>{t('取消', 'Cancel')}</CapsuleButton>
+            <CapsuleButton variant="primary" size="lg" block icon="layers" onClick={() => void confirmFork()} busy={forking}>{t('创建分支', 'Create fork')}</CapsuleButton>
+        </div>
+      </Sheet>
+
+        <Sheet open={stopOpen} title={t('停止当前任务？', 'Stop the current task?')} eyebrow="STOP RUNNING TASK" onClose={() => !stopping && setStopOpen(false)}>
+        <div className="confirm-visual confirm-visual--stop"><span className="confirm-visual__pulse" /><Icon name="stop" size={30} /></div>
+          <p className="sheet-lead sheet-lead--center">{t('DSH 会尽快停止正在进行的思考与工具调用。已经完成的内容会保留在这段对话里，你可以稍后继续。', 'DSH will stop the current reasoning and tool calls as soon as possible. Completed work remains in this conversation so you can continue later.')}</p>
+        <div className="sheet-actions">
+            <CapsuleButton variant="soft" size="lg" block onClick={() => setStopOpen(false)} disabled={stopping}>{t('继续运行', 'Keep running')}</CapsuleButton>
+            <CapsuleButton variant="danger" size="lg" block icon="stop" onClick={() => void confirmStop()} busy={stopping}>{t('停止任务', 'Stop task')}</CapsuleButton>
         </div>
       </Sheet>
     </div>

@@ -1,0 +1,225 @@
+/* Tessera × CODPEX — shared visual language.
+   The palette, grid, violet → purple → pink accent and cool slate neutrals
+   mirror the local codpex.website. Surfaces keep Tessera's continuous-curvature
+   capsules and add responsive mobile ergonomics. */
+
+:root[data-theme='light'] {
+  --bg: #f6f7fb;
+  --bg-deep: #f1f4fb;
+  --fg: #111827;
+  --fg-2: #475569;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --line: rgba(15, 23, 42, 0.10);
+  --line-strong: rgba(15, 23, 42, 0.17);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.93);
+  --glass-edge: rgba(15, 23, 42, 0.10);
+  --shadow-color: rgba(15, 23, 42, 0.20);
+  --glass-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -22px rgba(15, 23, 42, 0.22);
+  --accent: #4f46e5;
+  --accent-2: #a855f7;
+  --accent-3: #db2777;
+  --accent-ink: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.09);
+  --accent-border: rgba(79, 70, 229, 0.23);
+  --accent-glow: rgba(124, 58, 237, 0.25);
+  --rose: #db2777;
+  --rose-soft: rgba(219, 39, 119, 0.09);
+  --rose-border: rgba(219, 39, 119, 0.22);
+  --green: #0f9f76;
+  --green-soft: rgba(16, 185, 129, 0.11);
+  --green-border: rgba(16, 185, 129, 0.24);
+  --cyan: #0891b2;
+  --cyan-soft: rgba(8, 145, 178, 0.10);
+  --warn: #d97706;
+  --warn-soft: rgba(217, 119, 6, 0.10);
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.09);
+  --danger-border: rgba(229, 72, 77, 0.23);
+  --pill-tint: rgba(255, 255, 255, 0.72);
+  --cap-tint: rgba(255, 255, 255, 0.76);
+  --soft-bg: rgba(15, 23, 42, 0.055);
+  --icon-bg: rgba(255, 255, 255, 0.70);
+  --chip-bg: rgba(15, 23, 42, 0.052);
+  --seg-bg: rgba(255, 255, 255, 0.64);
+  --seg-active: #ffffff;
+  --seg-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --composer-bg: rgba(255, 255, 255, 0.74);
+  --assistant-bubble: rgba(255, 255, 255, 0.78);
+  --assistant-shadow: 0 18px 34px -28px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --user-grad: linear-gradient(135deg, #4f46e5 0%, #7c3aed 52%, #c026d3 100%);
+  --user-shadow: 0 12px 26px -16px rgba(79, 70, 229, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --tool-bg: rgba(255, 255, 255, 0.68);
+  --desk-card-bg: rgba(255, 255, 255, 0.72);
+  --address-bg: rgba(15, 23, 42, 0.042);
+  --sheet-bg: rgba(246, 247, 251, 0.95);
+  --backdrop: rgba(15, 23, 42, 0.35);
+  --toast-bg: #111827;
+  --toast-fg: #f8fafc;
+  --input-bg: rgba(15, 23, 42, 0.04);
+  --inline-code-bg: rgba(79, 70, 229, 0.075);
+  --inline-code-fg: #4338ca;
+  --focus: #6366f1;
+  --selection: rgba(99, 102, 241, 0.22);
+  --astro-blue-bar: #6366f1;
+  --body-aurora:
+    repeating-linear-gradient(to right, transparent 0 47px, rgba(129, 140, 248, 0.09) 47px 48px),
+    repeating-linear-gradient(to bottom, transparent 0 47px, rgba(129, 140, 248, 0.09) 47px 48px),
+    radial-gradient(115% 38% at 12% -8%, rgba(79, 70, 229, 0.14) 0%, transparent 70%),
+    radial-gradient(105% 34% at 102% -6%, rgba(219, 39, 119, 0.10) 0%, transparent 72%),
+    linear-gradient(180deg, #f8f9ff 0%, #f6f7fb 38%, #f6f7fb 100%);
+}
+
+:root[data-theme='dark'] {
+  --bg: #05060b;
+  --bg-deep: #090b14;
+  --fg: #e8edf7;
+  --fg-2: #a8b3c8;
+  --muted: #8291a8;
+  --faint: #64748b;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.15);
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-strong: rgba(255, 255, 255, 0.075);
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --shadow-color: rgba(0, 0, 0, 0.62);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 24px 48px -24px rgba(0, 0, 0, 0.62);
+  --accent: #a5b4fc;
+  --accent-2: #c084fc;
+  --accent-3: #f9a8d4;
+  --accent-ink: #c7d2fe;
+  --accent-soft: rgba(129, 140, 248, 0.130);
+  --accent-border: rgba(165, 180, 252, 0.27);
+  --accent-glow: rgba(168, 85, 247, 0.27);
+  --rose: #f9a8d4;
+  --rose-soft: rgba(249, 168, 212, 0.10);
+  --rose-border: rgba(249, 168, 212, 0.23);
+  --green: #6ee7b7;
+  --green-soft: rgba(110, 231, 183, 0.105);
+  --green-border: rgba(110, 231, 183, 0.23);
+  --cyan: #67e8f9;
+  --cyan-soft: rgba(103, 232, 249, 0.10);
+  --warn: #fcd34d;
+  --warn-soft: rgba(252, 211, 77, 0.10);
+  --danger: #fda4af;
+  --danger-soft: rgba(253, 164, 175, 0.10);
+  --danger-border: rgba(253, 164, 175, 0.23);
+  --pill-tint: rgba(255, 255, 255, 0.055);
+  --cap-tint: rgba(255, 255, 255, 0.06);
+  --soft-bg: rgba(255, 255, 255, 0.065);
+  --icon-bg: rgba(255, 255, 255, 0.05);
+  --chip-bg: rgba(255, 255, 255, 0.065);
+  --seg-bg: rgba(255, 255, 255, 0.055);
+  --seg-active: rgba(255, 255, 255, 0.12);
+  --seg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --composer-bg: rgba(11, 13, 24, 0.76);
+  --assistant-bubble: rgba(255, 255, 255, 0.038);
+  --assistant-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 22px 42px -32px rgba(0, 0, 0, 0.9);
+  --user-grad: linear-gradient(135deg, #4f46e5 0%, #7c3aed 48%, #c026d3 112%);
+  --user-shadow: 0 14px 30px -16px rgba(124, 58, 237, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --tool-bg: rgba(255, 255, 255, 0.035);
+  --desk-card-bg: rgba(255, 255, 255, 0.04);
+  --address-bg: rgba(255, 255, 255, 0.045);
+  --sheet-bg: rgba(9, 11, 21, 0.955);
+  --backdrop: rgba(2, 4, 10, 0.68);
+  --toast-bg: #e8edf7;
+  --toast-fg: #0b1020;
+  --input-bg: rgba(255, 255, 255, 0.045);
+  --inline-code-bg: rgba(165, 180, 252, 0.12);
+  --inline-code-fg: #c7d2fe;
+  --focus: #a5b4fc;
+  --selection: rgba(165, 180, 252, 0.24);
+  --astro-blue-bar: #a5b4fc;
+  --body-aurora:
+    repeating-linear-gradient(to right, transparent 0 47px, rgba(129, 140, 248, 0.085) 47px 48px),
+    repeating-linear-gradient(to bottom, transparent 0 47px, rgba(129, 140, 248, 0.085) 47px 48px),
+    radial-gradient(120% 43% at 8% -8%, rgba(99, 102, 241, 0.32) 0%, rgba(80, 70, 190, 0.11) 43%, transparent 74%),
+    radial-gradient(110% 40% at 102% -5%, rgba(192, 38, 211, 0.22) 0%, rgba(219, 39, 119, 0.07) 46%, transparent 76%),
+    linear-gradient(180deg, #0a0b1a 0%, #070812 38%, #05060b 62%, #05060b 100%);
+}
+
+/* CODPEX's signature indigo → purple → pink gradient, used only on key type. */
+:root[data-theme] .home-hero h1,
+:root[data-theme] .oobe--quiet .oobe-display {
+  color: transparent !important;
+  background: linear-gradient(102deg, var(--accent) 0%, var(--accent-2) 48%, var(--accent-3) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:root[data-theme] .home-hero h1 { padding-bottom: 0.045em; }
+:root[data-theme] .astro-hero__hello,
+:root[data-theme] .oobe--quiet .oobe-hero-card__hello { color: var(--fg-2); }
+
+/* Keep the glass cards airy and luminous rather than flat grey. */
+:root[data-theme] .home-page,
+:root[data-theme] .device-page { background-color: var(--bg); }
+:root[data-theme] .composer-card.glass,
+:root[data-theme] .desk-card.glass,
+:root[data-theme] .remote-card.glass,
+:root[data-theme] .about-identity.glass,
+:root[data-theme] .about-features.glass,
+:root[data-theme] .about-craft.glass,
+:root[data-theme] .oobe-check.glass,
+:root[data-theme] .oobe-ready-card.glass,
+:root[data-theme] .oobe-linked.glass {
+  box-shadow: var(--glass-shadow);
+  border-color: var(--glass-edge);
+}
+:root[data-theme='light'] .composer-card.glass,
+:root[data-theme='light'] .oobe--quiet .oobe-primary {
+  background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(255,255,255,.70));
+}
+:root[data-theme='dark'] .composer-card.glass {
+  background: linear-gradient(148deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+}
+:root[data-theme] .astro-desk-pill,
+:root[data-theme] .astro-dock__round {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.075), 0 16px 34px -24px rgba(0,0,0,.55);
+}
+:root[data-theme='light'] .astro-desk-pill,
+:root[data-theme='light'] .astro-dock__round { background: rgba(255,255,255,.76); box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 16px 34px -22px rgba(79,70,229,.25); }
+:root[data-theme] .astro-tab.is-active { color: var(--accent); }
+:root[data-theme='light'] .astro-tab.is-active .astro-tab__icon,
+:root[data-theme='light'] .astro-tab.is-active { text-shadow: 0 0 22px rgba(168,85,247,.22); }
+:root[data-theme] .composer-send.smooth-capsule,
+:root[data-theme] .chat-send.smooth-capsule {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #d946ef 110%) !important;
+  box-shadow: 0 10px 26px -12px rgba(124, 58, 237, .72), inset 0 1px 0 rgba(255,255,255,.32) !important;
+}
+:root[data-theme] .composer-send.smooth-capsule.is-disabled,
+:root[data-theme] .chat-send.smooth-capsule.is-disabled { background: var(--soft-bg) !important; box-shadow: none !important; }
+:root[data-theme] .smooth-capsule.cap--primary { background: linear-gradient(118deg, #4f46e5 0%, #8b5cf6 48%, #ec4899 112%); box-shadow: 0 14px 30px -15px rgba(124,58,237,.55), inset 0 1px 0 rgba(255,255,255,.3); }
+:root[data-theme] .stars, :root[data-theme] .star { color: var(--accent); }
+
+/* OOBE shares the same aurora, glass and gradient display treatment. */
+:root[data-theme] .oobe--quiet { background-color: var(--bg); background-image: var(--body-aurora); background-attachment: fixed; }
+:root[data-theme='dark'] .oobe--quiet .oobe-welcome-art__device,
+:root[data-theme='dark'] .oobe--quiet .pair-card--oobe.glass { background: linear-gradient(150deg, rgba(255,255,255,.078), rgba(255,255,255,.025)); box-shadow: var(--glass-shadow); }
+:root[data-theme='light'] .oobe--quiet .oobe-welcome-art__device,
+:root[data-theme='light'] .oobe--quiet .pair-card--oobe.glass { background: linear-gradient(150deg, rgba(255,255,255,.94), rgba(255,255,255,.68)); box-shadow: var(--glass-shadow); }
+:root[data-theme] .oobe--quiet .oobe-primary { border: 1px solid var(--accent-border); box-shadow: 0 14px 28px -16px rgba(124,58,237,.45); }
+:root[data-theme='dark'] .oobe--quiet .oobe-primary { background: linear-gradient(135deg,#f4f3ff,#e9e2ff); color:#111827; }
+:root[data-theme] .oobe--quiet .oobe-progress__segment.is-done { background: linear-gradient(90deg,var(--accent),var(--accent-2)); opacity:.72; }
+:root[data-theme] .oobe--quiet .oobe-progress__segment.is-current { background: linear-gradient(90deg,var(--accent),var(--accent-2),var(--accent-3)); box-shadow: 0 0 14px rgba(168,85,247,.42); }
+:root[data-theme] .oobe--quiet .oobe-kicker { color: var(--accent); }
+:root[data-theme] .oobe--quiet .oobe-check__icon,
+:root[data-theme] .oobe--quiet .oobe-scan__tile,
+:root[data-theme] .oobe--quiet .oobe-scan__corner { color: var(--accent); }
+:root[data-theme] .oobe--quiet .oobe-ready-mark__check { background: linear-gradient(140deg, rgba(99,102,241,.22), rgba(236,72,153,.16)); }
+:root[data-theme] .oobe--quiet .oobe-ready-mark { color: var(--accent); }
+
+/* Sheets adopt the same cool translucent glass as the site header. */
+:root[data-theme] .sheet { background: var(--sheet-bg); -webkit-backdrop-filter: blur(28px) saturate(1.2); backdrop-filter: blur(28px) saturate(1.2); }
+:root[data-theme] .composer-popover { background: var(--sheet-bg); -webkit-backdrop-filter: blur(26px) saturate(1.2); backdrop-filter: blur(26px) saturate(1.2); }
+:root[data-theme] .sheet .model-row.is-active,
+:root[data-theme] .sheet .effort-card.is-active,
+:root[data-theme] .sheet .device-switcher__row.is-active { background: linear-gradient(135deg, var(--accent-soft), var(--rose-soft)); }
+:root[data-theme] .sheet .model-row.is-active .model-row__check,
+:root[data-theme] .sheet .effort-card.is-active .effort-card__tick,
+:root[data-theme] .sheet .device-switcher__check { background: linear-gradient(135deg,var(--accent),var(--accent-3)); color: #fff; border-color: transparent; }
+:root[data-theme] .qr-scanner { background: #05060b !important; color: #e8edf7; }
+:root[data-theme] .qr-scanner__badge { color: #6ee7b7; border-color: rgba(110,231,183,.22); }
+:root[data-theme] .theme-preview--light { background: linear-gradient(152deg,#fbfcff,#eef1fb); }
+:root[data-theme] .theme-preview__orb { background: radial-gradient(circle at 32% 28%, #f5d0fe 0%, #818cf8 38%, #4f46e5 72%, #312e81 100%); box-shadow: 0 0 18px rgba(129,140,248,.45); }

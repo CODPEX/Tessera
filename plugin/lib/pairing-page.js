@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 
-function qrSvg(text) {
+export function qrSvg(text) {
   const qr = qrcode(0, 'M')
   qr.addData(text)
   qr.make()

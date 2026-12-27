@@ -1,0 +1,27 @@
+Tessera User Privacy Agreement
+
+Publisher: CODPEX
+Last revised: December 27, 2026
+
+1. Information we process
+Tessera requires no account and does not collect names, phone numbers, email addresses, contacts, location, advertising identifiers, or usage analytics. To connect, the app stores the computer address, device name, access token, language, appearance settings, and the versions of agreements you accepted on this device.
+
+2. Where data is stored
+Connection credentials and interface preferences stay in local storage on this device. Sessions, workspaces, files, tool activity, and model requests stay on your computer and are processed by the DeepSeek Harness installation you operate. Tessera does not run a cloud service that relays conversation content and includes no telemetry or advertising SDK.
+
+3. Camera and microphone
+The camera is enabled only when you open QR pairing. Frames are decoded in memory on this device and are not uploaded, recorded, or saved. The microphone is enabled only when you choose voice input; the recording is sent to your configured DSH computer for transcription and is not used for any other purpose.
+
+4. Network transport
+On trusted Wi-Fi, the app may use LAN HTTP/SSE to reach your computer. Public endpoints should use HTTPS. If you enable Cloudflare, a reverse proxy, FRP, or another tunnel, that third party processes connection metadata under its own privacy policy and network rules. Review its configuration yourself.
+
+5. Your choices and deletion
+You can disconnect and forget a computer in Settings or revoke a device token on the computer. Uninstalling the app removes locally stored data. Removing devices or uninstalling the computer plugin allows its token digests and private configuration in the plugin state directory to be removed.
+
+6. Security
+Connect only to computers you own or are authorized to access. Do not store tokens on public devices and do not share pairing QR codes publicly. If a device is lost, revoke it immediately in the Tessera panel on your computer.
+
+7. Updates and contact
+Material privacy changes will be supplied with a new release and presented for review again. For privacy questions, contact CODPEX through the Tessera repository on GitHub Issues.
+
+This Privacy Agreement, the User Service Agreement, and the GNU GPL v3.0 User License Agreement are shown and accepted separately.

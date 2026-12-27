@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
 class MainActivity : TauriActivity() {
   @Volatile private var safeTopDp = 0
   @Volatile private var safeBottomDp = 0
+  @Volatile private var keyboardHeightDp = 0
+  private var lastInsetSignature = ""
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -42,14 +44,20 @@ class MainActivity : TauriActivity() {
       val bars = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
       )
+      val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
       val density = resources.displayMetrics.density
       safeTopDp = (bars.top / density).roundToInt()
       safeBottomDp = (bars.bottom / density).roundToInt()
-      webView.evaluateJavascript(
-        "window.dispatchEvent(new CustomEvent('tessera:insets-changed'," +
-          "{detail:{top:$safeTopDp,bottom:$safeBottomDp}}))",
-        null,
-      )
+      keyboardHeightDp = (ime.bottom / density).roundToInt()
+      val signature = "$safeTopDp:$safeBottomDp:$keyboardHeightDp"
+      if (signature != lastInsetSignature) {
+        lastInsetSignature = signature
+        webView.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('tessera:insets-changed'," +
+            "{detail:{top:$safeTopDp,bottom:$safeBottomDp,keyboard:$keyboardHeightDp}}))",
+          null,
+        )
+      }
       insets
     }
     ViewCompat.requestApplyInsets(webView)
@@ -65,6 +73,8 @@ class MainActivity : TauriActivity() {
   internal fun safeTop(): Int = safeTopDp
 
   internal fun safeBottom(): Int = safeBottomDp
+
+  internal fun keyboardHeight(): Int = keyboardHeightDp
 }
 
 /** A deliberately tiny local bridge: system bars, safe areas and Back. */
@@ -84,4 +94,7 @@ class HostBridge(private val activity: MainActivity) {
 
   @JavascriptInterface
   fun getSafeBottom(): Int = activity.safeBottom()
+
+  @JavascriptInterface
+  fun getKeyboardHeight(): Int = activity.keyboardHeight()
   }

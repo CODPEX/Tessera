@@ -6,14 +6,18 @@ import type {
   FollowEvent,
   Overview,
   PairResponse,
+  RemoteAccessConfig,
+  RemoteAccessInput,
   RemoteAccessStatus,
   ModelCatalog,
   SessionSelection,
+  SessionSearchHit,
   SessionSummary,
   Transcript,
 } from '../types'
 import { demoRequest, demoStartFollow, demoStopFollow, resetDemoTitle } from './demo'
 import { normalizeBase } from './utils'
+import { bi } from './i18n'
 
 export const STORAGE_KEY = 'tessera.connection.v1'
 export const CONNECTIONS_KEY = 'tessera.connections.v1'
@@ -64,6 +68,38 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   APPROVAL_CLOSED: '这次审批已经结束，无需重复操作。',
   INVALID_DECISION: '审批决定无效。',
 }
+const FRIENDLY_ERRORS_EN: Record<string, string> = {
+  BRIDGE_UNREACHABLE: 'Could not reach this computer. Make sure DSH, the network or tunnel, and the system clock are healthy.',
+  NETWORK_ERROR: 'The network connection was interrupted. Try again shortly.',
+  UNAUTHORIZED: 'This phone’s connection expired. Pair again.',
+  NOT_FOUND: 'That chat was not found and may have been removed.',
+  INVALID_CODE: 'The pairing code is incorrect. Check the eight-character code on your computer.',
+  TOO_MANY_ATTEMPTS: 'Too many attempts. Try again shortly.',
+  CODE_ALREADY_USED: 'This pairing code was already used. Refresh pairing on your computer.',
+  CODE_EXPIRED: 'The pairing code expired. Refresh pairing on your computer.',
+  EMPTY_PROMPT: 'Write something before sending it to DSH.',
+  PROMPT_TOO_LONG: 'A message cannot exceed 32,000 characters.',
+  INVALID_TITLE: 'The title must contain 1–90 characters.',
+  INVALID_URL: 'The bridge address must begin with http:// or https://.',
+  REMOTE_NOT_MANAGED: 'This entry is managed outside Tessera. Check your FRP, proxy, or tunnel service.',
+  MODELS_UNAVAILABLE: 'The desktop did not provide a model catalog. Make sure model settings are enabled in DSH.',
+  INVALID_MODEL: 'This model is unavailable. Choose another.',
+  TOO_MANY_ATTACHMENTS: 'A message can include up to 20 attachments.',
+  INVALID_ATTACHMENT: 'Attachment credentials expired. Choose the file again.',
+  UPLOADS_UNAVAILABLE: 'The desktop did not provide an upload service.',
+  UPLOAD_TOO_LARGE: 'That file is too large. Choose a smaller one.',
+  UNSUPPORTED_IMAGE: 'Only PNG, JPG, WebP, or GIF images are supported.',
+  SPEECH_UNAVAILABLE: 'DSH speech recognition is not enabled on the desktop.',
+  SPEECH_INVALID_AUDIO: 'The recording is empty or too long. Shorten it and try again.',
+  'speech/invalid-audio': 'The audio format is invalid or too long. Record again.',
+  'speech/transcription-failed': 'Speech recognition failed. Try again or use the keyboard.',
+  APPROVAL_CLOSED: 'This approval has already ended.',
+  INVALID_DECISION: 'The approval decision is invalid.',
+}
+
+function friendlyError(code: string) {
+  return bi(FRIENDLY_ERRORS[code] || '', FRIENDLY_ERRORS_EN[code] || FRIENDLY_ERRORS[code] || '')
+}
 
 export function toTesseraError(raw: unknown): TesseraError {
   if (raw instanceof TesseraError) return raw
@@ -79,12 +115,12 @@ export function toTesseraError(raw: unknown): TesseraError {
     value = raw as Record<string, unknown>
   }
   const code = String(value?.code || value?.error || 'UNKNOWN')
-  const message = FRIENDLY_ERRORS[code]
+  const message = friendlyError(code)
     || (typeof value?.message === 'string' && value.message ? value.message : '')
-    || '遇到了一点问题，请稍后再试。'
+    || bi('遇到了一点问题，请稍后再试。', 'Something went wrong. Try again shortly.')
   const status = typeof value?.status === 'number' ? value.status : undefined
   const retryAfter = typeof value?.retryAfter === 'number' ? value.retryAfter : undefined
-  return new TesseraError(code, code === 'BRIDGE_UNREACHABLE' ? FRIENDLY_ERRORS[code] : message, status, retryAfter)
+  return new TesseraError(code, code === 'BRIDGE_UNREACHABLE' ? friendlyError(code) : message, status, retryAfter)
 }
 
 function normalizeStoredConnection(raw: unknown): Connection | null {
@@ -323,8 +359,8 @@ async function browserRequest<T>(method: string, url: string, token?: string, bo
         body: body !== undefined ? JSON.stringify(body) : undefined,
       })
     } catch (error) {
-      if (controller.signal.aborted) throw new TesseraError('NETWORK_ERROR', '电脑响应得有点慢，请稍后再试。')
-      throw new TesseraError('BRIDGE_UNREACHABLE', FRIENDLY_ERRORS.BRIDGE_UNREACHABLE)
+      if (controller.signal.aborted) throw new TesseraError('NETWORK_ERROR', bi('电脑响应得有点慢，请稍后再试。', 'The desktop is responding slowly. Try again shortly.'))
+      throw new TesseraError('BRIDGE_UNREACHABLE', friendlyError('BRIDGE_UNREACHABLE'))
     }
     let data: unknown = null
     try {
@@ -335,7 +371,7 @@ async function browserRequest<T>(method: string, url: string, token?: string, bo
     if (!response.ok) {
       const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
       const code = String(record.error || record.code || 'HTTP_ERROR')
-      const message = FRIENDLY_ERRORS[code] || String(record.message || `电脑返回了 ${response.status}`)
+      const message = friendlyError(code) || String(record.message || bi(`电脑返回了 ${response.status}`, `The desktop returned ${response.status}`))
       throw new TesseraError(code, message, response.status, typeof record.retryAfter === 'number' ? record.retryAfter : undefined)
     }
     return data as T
@@ -400,9 +436,37 @@ export async function getOverview(conn: Connection): Promise<Overview> {
   return request<Overview>(conn.base, '/api/overview', conn.token)
 }
 
+export async function searchSessions(conn: Connection, query: string): Promise<{ items: SessionSearchHit[]; hasMore: boolean }> {
+  const result = await request<{ ok: true; items?: SessionSearchHit[]; hasMore?: boolean }>(
+    conn.base,
+    `/api/sessions/search?query=${encodeURIComponent(query)}`,
+    conn.token,
+  )
+  return { items: Array.isArray(result.items) ? result.items : [], hasMore: Boolean(result.hasMore) }
+}
+
 export async function restartRemote(conn: Connection): Promise<RemoteAccessStatus> {
   const result = await request<{ ok: true; remote: RemoteAccessStatus }>(conn.base, '/api/remote/restart', conn.token, { method: 'POST' })
   return result.remote
+}
+
+export async function getRemoteConfig(conn: Connection): Promise<{ config: RemoteAccessConfig; remote: RemoteAccessStatus }> {
+  const result = await request<{ ok: true; config: RemoteAccessConfig; remote: RemoteAccessStatus }>(
+    conn.base,
+    '/api/remote/config',
+    conn.token,
+  )
+  return { config: result.config, remote: result.remote }
+}
+
+export async function saveRemoteConfig(conn: Connection, input: RemoteAccessInput): Promise<{ config: RemoteAccessConfig; remote: RemoteAccessStatus }> {
+  const result = await request<{ ok: true; config: RemoteAccessConfig; remote: RemoteAccessStatus }>(
+    conn.base,
+    '/api/remote/config',
+    conn.token,
+    { method: 'POST', body: input },
+  )
+  return { config: result.config, remote: result.remote }
 }
 
 export async function getTranscript(conn: Connection, sessionId: string): Promise<Transcript> {
@@ -589,6 +653,17 @@ export async function renameSession(conn: Connection, sessionId: string, title: 
     method: 'PATCH',
     body: { title },
   })
+}
+
+export async function forkSession(conn: Connection, sessionId: string, atSeq?: number) {
+  const result = await request<{ ok: true; sessionId: string }>(
+    conn.base,
+    `/api/sessions/${encodeURIComponent(sessionId)}/fork`,
+    conn.token,
+    { method: 'POST', body: atSeq === undefined ? {} : { atSeq } },
+  )
+  if (!result.sessionId) throw new TesseraError('FORK_FAILED', '电脑没有返回新的分支会话。')
+  return result.sessionId
 }
 
 export async function listDevices(conn: Connection): Promise<{ devices: Device[]; currentDeviceId: string }> {

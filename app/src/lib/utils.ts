@@ -42,19 +42,20 @@ export function splitCode(code: string): string {
   return code.length > 4 ? `${code.slice(0, 4)} ${code.slice(4)}` : code
 }
 
-export function relativeTime(ms: number): string {
-  if (!ms) return '刚刚'
+export function relativeTime(ms: number, language: 'zh' | 'en' = 'zh'): string {
+  const en = language === 'en'
+  if (!ms) return en ? 'Just now' : '刚刚'
   const delta = Math.max(0, Date.now() - ms)
   const minute = 60_000
   const hour = 3_600_000
   const day = 86_400_000
-  if (delta < minute) return '刚刚'
-  if (delta < hour) return `${Math.floor(delta / minute)} 分钟前`
-  if (delta < day) return `${Math.floor(delta / hour)} 小时前`
-  if (delta < day * 2) return '昨天'
-  if (delta < day * 7) return `${Math.floor(delta / day)} 天前`
+  if (delta < minute) return en ? 'Just now' : '刚刚'
+  if (delta < hour) return en ? `${Math.floor(delta / minute)}m ago` : `${Math.floor(delta / minute)} 分钟前`
+  if (delta < day) return en ? `${Math.floor(delta / hour)}h ago` : `${Math.floor(delta / hour)} 小时前`
+  if (delta < day * 2) return en ? 'Yesterday' : '昨天'
+  if (delta < day * 7) return en ? `${Math.floor(delta / day)}d ago` : `${Math.floor(delta / day)} 天前`
   const d = new Date(ms)
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
+  return en ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(d) : `${d.getMonth() + 1} 月 ${d.getDate()} 日`
 }
 
 export function clockTime(ms?: number): string {

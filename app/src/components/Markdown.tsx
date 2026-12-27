@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { copyText, openExternal } from '../lib/native'
+import { bi } from '../lib/i18n'
 
 const ALLOWED_TAGS = [
   'a', 'p', 'br', 'hr', 'strong', 'em', 'del', 'code', 'pre', 'blockquote',
@@ -23,7 +24,7 @@ function decorate(container: HTMLElement) {
     const copy = document.createElement('button')
     copy.type = 'button'
     copy.className = 'codeblock__copy'
-    copy.textContent = '复制'
+    copy.textContent = bi('复制', 'Copy')
     bar.append(label, copy)
     pre.replaceWith(wrapper)
     wrapper.append(bar, pre)
@@ -62,9 +63,9 @@ export function Markdown({ text, streaming = false }: { text: string; streaming?
       const code = copyButton.closest('.codeblock')?.querySelector('code')?.textContent || ''
       void copyText(code).then((ok) => {
         if (!copyButton.isConnected) return
-        copyButton.textContent = ok ? '已复制' : '复制失败'
+        copyButton.textContent = ok ? bi('已复制', 'Copied') : bi('复制失败', 'Copy failed')
         window.setTimeout(() => {
-          if (copyButton.isConnected) copyButton.textContent = '复制'
+          if (copyButton.isConnected) copyButton.textContent = bi('复制', 'Copy')
         }, 1700)
       })
       return

@@ -1,11 +1,21 @@
 {
   "name": "dsh-tessera-bridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Tessera Bridge — connect your phone to DeepSeek Harness over LAN or an encrypted public tunnel.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codpex/Tessera.git",
+    "directory": "plugin"
+  },
+  "homepage": "https://github.com/codpex/Tessera/tree/main/plugin",
+  "bugs": {
+    "url": "https://github.com/codpex/Tessera/issues"
+  },
   "type": "module",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -14,6 +24,7 @@
     "locale",
     "icon.svg",
     "cordis.patch.yml",
+    "LICENSE",
     "README.md"
   ],
   "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "tessera", "remote", "mobile"],
@@ -31,7 +42,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
     }
   },
-  "license": "MIT"
+  "license": "GPL-3.0-only"
 }

@@ -34,7 +34,7 @@ export function apply(ctx, config = {}) {
   const bundled = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
   const remote = new RemoteAccess({
     port,
-    config: config.remoteAccess || {},
+    config: config.remoteAccess || server.store.remoteConfig() || {},
     binary: existsSync(bundled) ? bundled : undefined,
   })
   server.setRemoteAccess(remote)
@@ -92,6 +92,43 @@ export function apply(ctx, config = {}) {
   pairingHttp.listen(pairingPort, '127.0.0.1', () => {
     console.log(`[tessera] Pairing page (this computer only): http://127.0.0.1:${pairingPort}/tessera`)
   })
+  // The desktop UI lives inside DSH. Its client module talks to this
+  // authenticated, same-origin route instead of reaching across to the LAN
+  // listener or exposing the live pairing code through a tunnel.
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], (webCtx) => {
+      const route = {
+        kind: 'prefix',
+        path: '/api/tessera',
+        auth: 'required',
+        handler: async (req, res) => {
+          try {
+            const url = new URL(req.url || '/', 'http://127.0.0.1')
+            const suffix = url.pathname.replace(/^\/api\/tessera(?=\/|$)/, '') || '/panel'
+            if (!/^\/(?:panel|pairing\/rotate|remote(?:\/restart)?|devices\/[^/]+)$/.test(suffix)) {
+              res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+              res.end(JSON.stringify({ ok: false, error: 'NOT_FOUND', message: '管理接口不存在。' }))
+              return
+            }
+            await server.handleAdmin(req, res, url, `/api/admin${suffix}`)
+          } catch (error) {
+            if (!res.headersSent) {
+              const status = Number.isInteger(error?.status) ? error.status : 500
+              res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+              res.end(JSON.stringify({
+                ok: false,
+                error: String(error?.code || 'ADMIN_ERROR').slice(0, 80),
+                message: String(error?.message || error).slice(0, 500),
+              }))
+            } else {
+              try { res.end() } catch { /* response already closed */ }
+            }
+          }
+        },
+      }
+      webCtx.effect(() => webCtx.webServer.register(route), 'tessera: DSH-embedded administration API')
+    })
+  }
   ctx.effect(() => () => {
     void remote.stop()
     stopApprovalBridge?.()

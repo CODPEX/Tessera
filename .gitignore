@@ -40,3 +40,4 @@ releases/*.apk
 releases/*.tgz
 releases/*.idsig
 releases/SHA256SUMS.txt
+releases/build-manifest.json

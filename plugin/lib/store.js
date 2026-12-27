@@ -34,7 +34,7 @@ export class BridgeStore {
   constructor(dir = defaultStateDir()) {
     this.dir = dir
     this.file = join(dir, 'bridge.json')
-    this.state = { version: 1, devices: [], pairing: null }
+    this.state = { version: 1, devices: [], pairing: null, remoteConfig: null }
     this.load()
   }
 
@@ -47,10 +47,13 @@ export class BridgeStore {
         version: 1,
         devices: parsed.devices.filter((d) => typeof d?.tokenHash === 'string' && typeof d?.id === 'string'),
         pairing: parsed.pairing && typeof parsed.pairing.code === 'string' ? parsed.pairing : null,
+        remoteConfig: parsed.remoteConfig && typeof parsed.remoteConfig === 'object' && !Array.isArray(parsed.remoteConfig)
+          ? parsed.remoteConfig
+          : null,
       }
     } catch {
       // A damaged trust file must never silently grant access.
-      this.state = { version: 1, devices: [], pairing: null }
+      this.state = { version: 1, devices: [], pairing: null, remoteConfig: null }
     }
   }
 
@@ -170,6 +173,27 @@ export class BridgeStore {
     this.state.pairing = null
     this.save()
     return this.ensurePairing()
+  }
+
+  /** Desktop-only tunnel settings. The file is private (0600); the token is
+   * never included in any status projection returned to clients. */
+  remoteConfig() {
+    return this.state.remoteConfig && typeof this.state.remoteConfig === 'object'
+      ? { ...this.state.remoteConfig }
+      : null
+  }
+
+  setRemoteConfig(config) {
+    this.state.remoteConfig = config && typeof config === 'object'
+      ? {
+          mode: String(config.mode || 'off'),
+          ...(config.publicUrl ? { publicUrl: String(config.publicUrl) } : {}),
+          ...(config.token ? { token: String(config.token) } : {}),
+          ...(config.protocol ? { protocol: String(config.protocol) } : {}),
+        }
+      : null
+    this.save()
+    return this.remoteConfig()
   }
 }
 

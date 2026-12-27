@@ -1,0 +1,7 @@
+url: https://github.com/codpex/Tessera
+name: codpex/Tessera
+category: remote
+description:
+  en: 'Connect Android phones to DeepSeek Harness: browse and search sessions, stream replies, approve tools, fork conversations and manage pairing plus encrypted tunnels from a native DSH sidebar panel.'
+  zh: '把 Android 手机连接到 DeepSeek Harness：浏览和搜索会话、实时跟随回复、审批工具、创建会话分支，并在 DSH 原生侧栏面板里管理配对与 HTTPS 隧道。'
+icon: https://raw.githubusercontent.com/codpex/Tessera/main/plugin/icon.svg

@@ -292,3 +292,100 @@ test('createSession passes a real workspaceId and rejects unavailable workspaces
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+function jsonBody(value) {
+  return { on(event, handler) {
+    if (event === 'data') handler(Buffer.from(JSON.stringify(value)))
+    if (event === 'end') handler()
+  } }
+}
+
+test('session search and fork proxy the public DSH controller contract', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tessera-search-fork-'))
+  const calls = []
+  const controller = {
+    async search(request) {
+      calls.push(['search', request])
+      return { items: [{ sessionId: 's1', snippet: '找到的重试逻辑' }, { sessionId: '', snippet: 'bad' }], hasMore: true }
+    },
+    async fork(request) {
+      calls.push(['fork', request])
+      return { sessionId: 'child-1' }
+    },
+  }
+  const server = new TesseraServer(controller, { stateDir: dir })
+  try {
+    const searchRes = new SseResponse()
+    await server.searchSessions(searchRes, new URL('http://127.0.0.1/api/sessions/search?query=%20%E9%87%8D%E8%AF%95%20'))
+    assert.equal(searchRes.status, 200)
+    const search = JSON.parse(searchRes.chunks.join(''))
+    assert.deepEqual(search.items, [{ sessionId: 's1', snippet: '找到的重试逻辑' }])
+    assert.equal(search.hasMore, true)
+    assert.deepEqual(calls[0], ['search', { query: '重试' }])
+
+    const forkRes = new SseResponse()
+    await server.forkSession('s1', jsonBody({ atSeq: 42 }), forkRes)
+    assert.equal(forkRes.status, 200)
+    assert.deepEqual(JSON.parse(forkRes.chunks.join('')), { ok: true, sessionId: 'child-1' })
+    assert.deepEqual(calls[1], ['fork', { sessionId: 's1', atSeq: 42 }])
+
+    const invalidRes = new SseResponse()
+    await server.forkSession('s1', jsonBody({ atSeq: -1 }), invalidRes)
+    assert.equal(invalidRes.status, 400)
+    assert.equal(calls.length, 2)
+  } finally {
+    server.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('admin snapshot provides QR invites without exposing tunnel secrets', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tessera-admin-'))
+  const server = new TesseraServer({}, { port: 8787, stateDir: dir })
+  const secret = 'unit-test-secret'
+  const remote = {
+    binary: 'cloudflared',
+    options: { mode: 'cloudflare-token', publicUrl: 'https://desk.example.com/tessera', protocol: 'quic', token: secret, managed: true },
+    status: () => ({ mode: 'cloudflare-token', label: 'Cloudflare 命名隧道', state: 'online', active: true, publicUrl: 'https://desk.example.com/tessera', managed: true, onlineSince: 1, error: null }),
+    reconfigure: async () => remote.status(),
+  }
+  server.setRemoteAccess(remote)
+  try {
+    const snapshot = server.adminSnapshot()
+    assert.equal(snapshot.pairing.code.length, 8)
+    assert.ok(snapshot.invites.length >= 1)
+    assert.ok(snapshot.invites.every((invite) => invite.qr.startsWith('<svg')))
+    assert.equal(snapshot.remote.publicUrl, 'https://desk.example.com/tessera')
+    assert.equal(snapshot.config.hasToken, true)
+    assert.equal(snapshot.config.mode, 'cloudflare-token')
+    assert.ok(!JSON.stringify(snapshot).includes(secret))
+  } finally {
+    server.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('desktop tunnel settings persist and retain a write-only token', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tessera-config-'))
+  const calls = []
+  const server = new TesseraServer({}, { stateDir: dir })
+  const remote = {
+    binary: 'cloudflared',
+    options: {},
+    status: () => ({ mode: 'cloudflare-token', label: 'Cloudflare 命名隧道', state: 'starting', active: false, publicUrl: null, managed: true, onlineSince: null, error: null }),
+    reconfigure: async (config) => { calls.push(config); return remote.status() },
+  }
+  server.setRemoteAccess(remote)
+  try {
+    await server.saveRemoteConfig({ mode: 'cloudflare-token', publicUrl: 'https://desk.example.com/tessera', token: 'secret-token', protocol: 'quic' })
+    await server.saveRemoteConfig({ mode: 'cloudflare-token', publicUrl: 'https://desk.example.com/tessera', protocol: 'http2' })
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0].token, 'secret-token')
+    assert.equal(calls[1].token, 'secret-token')
+    assert.equal(server.store.remoteConfig().token, 'secret-token')
+    await assert.rejects(server.saveRemoteConfig({ mode: 'external', publicUrl: 'http://insecure.example.com' }), /HTTPS/)
+  } finally {
+    server.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

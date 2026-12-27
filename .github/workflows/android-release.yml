@@ -5,9 +5,16 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish GitHub Release, npm package and dshmarket catalog PR'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: tessera-release-${{ github.ref }}
@@ -15,7 +22,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build, sign and publish Android
+    name: Build APK, GitHub Release and dshmarket plugin
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -23,6 +30,7 @@ jobs:
       ANDROID_BUILD_TOOLS: '37.0.0'
       ANDROID_NDK_VERSION: '27.0.12077973'
       SIGNING_ALIAS: tessera
+      PUBLISH_RELEASE: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish == true) }}
 
     steps:
       - name: Check out repository
@@ -32,6 +40,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
           cache: npm
           cache-dependency-path: |
             app/package-lock.json
@@ -58,6 +67,17 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" --sdk_root="${ANDROID_SDK_ROOT}" "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;${ANDROID_NDK_VERSION}"
 
+      - name: Validate publishing secrets
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: bash
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DSH_MARKET_TOKEN: ${{ secrets.DSH_MARKET_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${NPM_TOKEN:?Configure NPM_TOKEN with publish access to dsh-tessera-bridge}"
+          : "${DSH_MARKET_TOKEN:?Configure DSH_MARKET_TOKEN to submit or maintain the awesome-dsh-plugin catalog entry}"
+
       - name: Set up Rust and Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -77,6 +97,7 @@ jobs:
           echo "PLUGIN_VERSION=${PLUGIN_VERSION}" >> "$GITHUB_ENV"
           (cd plugin && npm ci && npm test && npm run check)
           (cd app && npm ci && npm run build)
+          node scripts/publish-dshmarket.mjs --validate-only --package-dir plugin
           chmod +x app/src-tauri/gen/android/gradlew
 
       - name: Build signed-ready universal Android APK
@@ -165,6 +186,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
+        if: env.PUBLISH_RELEASE == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -175,3 +197,12 @@ jobs:
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
+
+      - name: Publish plugin to npm and dshmarket catalog
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DSH_MARKET_TOKEN: ${{ secrets.DSH_MARKET_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-dshmarket.mjs --package-dir plugin

@@ -184,6 +184,43 @@ export class RemoteAccess {
     this.spawnTunnel()
   }
 
+  /**
+   * Apply a new desktop-side configuration without rebuilding the bridge. The
+   * manager is intentionally reusable after stop(): only dispose() retires it
+   * for the lifetime of the plugin.
+   */
+  async reconfigure(rawConfig) {
+    this.clearStartTimer()
+    if (this.restartTimer) clearTimeout(this.restartTimer)
+    this.restartTimer = null
+    this.nextRetryAt = null
+    this.stopping = true
+    const child = this.child
+    this.child = null
+    if (child && !child.killed) {
+      try { child.kill('SIGTERM') } catch { /* already gone */ }
+    }
+    if (child) {
+      await Promise.race([
+        new Promise((resolve) => child.once?.('exit', resolve)),
+        wait(750),
+      ])
+    }
+    this.disposed = false
+    this.stopping = false
+    this.rawConfig = rawConfig || { mode: 'off' }
+    this.options = null
+    this.mode = 'off'
+    this.state = 'off'
+    this.publicUrl = null
+    this.onlineSince = null
+    this.error = null
+    this.restartAttempts = 0
+    this.lastStderr = ''
+    this.start()
+    return this.status()
+  }
+
   spawnTunnel() {
     if (this.stopping || this.disposed || !this.options) return
     this.nextRetryAt = null

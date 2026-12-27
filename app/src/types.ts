@@ -35,6 +35,21 @@ export interface RemoteAccessStatus {
   nextRetryAt?: number | null
 }
 
+export interface RemoteAccessConfig {
+  mode: 'off' | 'cloudflare-quick' | 'cloudflare-token' | 'external'
+  publicUrl: string
+  protocol: 'auto' | 'http2' | 'quic'
+  hasToken: boolean
+  managed: boolean
+}
+
+export interface RemoteAccessInput {
+  mode: RemoteAccessConfig['mode']
+  publicUrl?: string
+  token?: string
+  protocol?: RemoteAccessConfig['protocol']
+}
+
 export interface HostInfo {
   name: string
   platform: string
@@ -65,6 +80,11 @@ export interface SessionSummary {
   model: string
   updatedAt: number
   parentSessionId: string | null
+}
+
+export interface SessionSearchHit {
+  sessionId: string
+  snippet: string
 }
 
 export type MessageRole = 'user' | 'assistant' | 'tool'

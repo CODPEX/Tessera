@@ -1,0 +1,27 @@
+Tessera User Service Agreement
+
+Publisher: CODPEX
+Last revised: December 27, 2026
+
+1. Service
+Tessera is a local tool that connects your Android device to a computer on which you run DeepSeek Harness (DSH) yourself. Tessera does not provide model accounts, cloud inference, hosted execution, or a public relay service, and it does not run the agent on your computer. Fees and service terms for models remain between you and your DSH provider.
+
+2. Devices and authorization
+Install and enable Tessera Bridge in DSH on your computer, then connect your phone with a one-time pairing code or QR code. Each phone receives its own access token. Keep pairing codes and devices safe, do not connect to unknown computers, and do not expose pairing QR codes or public entry points to untrusted people.
+
+3. Network and third-party services
+Use LAN connections only on trusted networks. If you enable Cloudflare, a reverse proxy, FRP, Oray, or another tunnel, that service is supplied by a third party under its own terms and privacy policy. You are responsible for its ports, domains, certificates, access controls, and tunnel configuration.
+
+4. Data and privacy
+Sessions, workspaces, files, and model requests are processed by DSH on your computer. Tessera includes no account system, analytics SDK, or cloud telemetry. Connection addresses, device tokens, and appearance preferences are kept locally. The computer plugin stores token digests and only the private configuration it needs. Traffic visibility over the Internet depends on the tunnel or proxy you choose.
+
+5. Acceptable use
+Do not use Tessera to access devices or data without authorization, bypass DSH approvals or security policies, or violate applicable law or third-party terms. Risks arising from your devices, credentials, network, or connected computer remain your responsibility.
+
+6. Open-source license and warranty
+The Tessera app and Tessera Bridge plugin are licensed under GNU General Public License version 3 (GPL-3.0-only). You may use, study, modify, and distribute the software under that license. The software is provided “as is” without express or implied warranties. To the maximum extent permitted by law, authors and contributors are not liable for data loss, interruption, device damage, or indirect damages.
+
+7. Changes and termination
+You may disconnect and forget a computer in Settings, or uninstall the app and plugin at any time. Material changes to this agreement will be supplied with a new release and presented for review again.
+
+The complete license terms are included in the bundled GNU GPL v3.0 text.

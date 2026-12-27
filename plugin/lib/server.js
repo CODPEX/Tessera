@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { hostname, platform } from 'node:os'
 import { BridgeStore } from './store.js'
 import { lanAddresses } from './network.js'
-import { renderPairingPage } from './pairing-page.js'
+import { qrSvg, renderPairingPage } from './pairing-page.js'
+import { normalizeRemoteConfig, RemoteConfigError } from './remote.js'
 import { ApprovalBroker, UploadSessions } from './interactions.js'
 import {
   createTranscript,
@@ -13,7 +14,7 @@ import {
   transcriptPublic,
 } from './normalize.js'
 
-export const BRIDGE_VERSION = '0.3.0'
+export const BRIDGE_VERSION = '0.4.0'
 
 const JSON_LIMIT = 1024 * 1024
 // An opening snapshot budgets every committed assistant message, including
@@ -340,8 +341,11 @@ export class TesseraServer {
           device: this.store.listDevices().find((d) => d.id === device.id) || { id: device.id, name: device.name },
           capabilities: {
             streaming: true, steer: true, cancel: true, rename: true, create: true,
+            fork: typeof this.controller?.fork === 'function',
+            search: typeof this.controller?.search === 'function',
             models: Boolean(this.modelController), reasoning: Boolean(this.modelController),
             approvals: true, uploads: Boolean(this.fileUploads), speech: Boolean(this.speechController),
+            remoteConfig: true,
           },
         })
       }
@@ -367,6 +371,7 @@ export class TesseraServer {
       if (method === 'GET' && path === '/api/overview') {
         return sendJson(res, 200, { ok: true, ...(await this.overview()), host: { ...this.hostInfo(), remote: this.remoteStatus() } })
       }
+      if (method === 'GET' && path === '/api/sessions/search') return await this.searchSessions(res, url)
       if (method === 'POST' && path === '/api/remote/restart') {
         if (!this.remote?.options?.managed) {
           return sendJson(res, 409, {
@@ -377,6 +382,14 @@ export class TesseraServer {
         }
         await this.remote.restart()
         return sendJson(res, 200, { ok: true, remote: this.remoteStatus() })
+      }
+      if (method === 'GET' && path === '/api/remote/config') {
+        return sendJson(res, 200, { ok: true, config: this.remotePanelConfig(), remote: this.remoteStatus() })
+      }
+      if (method === 'POST' && path === '/api/remote/config') {
+        const body = await readJson(req, 64 * 1024)
+        const remote = await this.saveRemoteConfig(body)
+        return sendJson(res, 200, { ok: true, remote, config: this.remotePanelConfig() })
       }
       if (method === 'GET' && path === '/api/devices') {
         return sendJson(res, 200, { ok: true, devices: this.store.listDevices(), currentDeviceId: device.id })
@@ -398,6 +411,8 @@ export class TesseraServer {
       if (method === 'POST' && promptMatch) return await this.prompt(decodeURIComponent(promptMatch[1]), req, res)
       const cancelMatch = /^\/api\/sessions\/([^/]+)\/cancel$/.exec(path)
       if (method === 'POST' && cancelMatch) return await this.cancel(decodeURIComponent(cancelMatch[1]), req, res)
+      const forkMatch = /^\/api\/sessions\/([^/]+)\/fork$/.exec(path)
+      if (method === 'POST' && forkMatch) return await this.forkSession(decodeURIComponent(forkMatch[1]), req, res)
       const sessionMatch = /^\/api\/sessions\/([^/]+)$/.exec(path)
       if (sessionMatch && method === 'PATCH') return await this.rename(decodeURIComponent(sessionMatch[1]), req, res)
       if (sessionMatch && method === 'GET') return await this.readSession(decodeURIComponent(sessionMatch[1]), req, res)
@@ -417,15 +432,128 @@ export class TesseraServer {
   async handlePairing(req, res, url) {
     res.setHeader('x-content-type-options', 'nosniff')
     res.setHeader('referrer-policy', 'no-referrer')
-    if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED', message: '配对页仅支持读取。' })
     const full = url.pathname
     const path = full.replace(/^\/tessera(?=\/|$)/, '') || '/'
+    if (path.startsWith('/api/admin/')) return await this.handleAdmin(req, res, url, path)
+    if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED', message: '配对页仅支持读取。' })
     if (path === '/' || path === '/pair') return this.pairPage(res)
     if (path === '/api/pair/status') {
       return sendJson(res, 200, { ok: true, ...this.store.pairingStatus(url.searchParams.get('code')), remote: this.remoteStatus() })
     }
     if (path === '/favicon.ico') return sendEmpty(res, 204)
     return sendJson(res, 404, { ok: false, error: 'NOT_FOUND', message: '配对页接口不存在。' })
+  }
+
+  /** Loopback-only control plane for the DSH-embedded panel and pairing page. */
+  async handleAdmin(req, res, url, path) {
+    const method = req.method || 'GET'
+    if (method === 'GET' && path === '/api/admin/panel') {
+      return sendJson(res, 200, { ok: true, ...this.adminSnapshot() })
+    }
+    if (method === 'POST' && path === '/api/admin/pairing/rotate') {
+      const pairing = this.store.rotatePairing()
+      return sendJson(res, 200, { ok: true, pairing: { code: pairing.code, expiresAt: pairing.expiresAt } })
+    }
+    if (method === 'POST' && path === '/api/admin/remote') {
+      const body = await readJson(req, 64 * 1024)
+      const remote = await this.saveRemoteConfig(body)
+      return sendJson(res, 200, { ok: true, remote, config: this.remotePanelConfig() })
+    }
+    if (method === 'POST' && path === '/api/admin/remote/restart') {
+      if (!this.remote?.options?.managed) {
+        return sendJson(res, 409, { ok: false, error: 'REMOTE_NOT_MANAGED', message: '当前入口由外部服务管理。' })
+      }
+      await this.remote.restart()
+      return sendJson(res, 200, { ok: true, remote: this.remoteStatus() })
+    }
+    const deviceMatch = /^\/api\/admin\/devices\/([^/]+)$/.exec(path)
+    if (deviceMatch && method === 'DELETE') {
+      const id = decodeURIComponent(deviceMatch[1])
+      if (!this.store.revoke(id)) return sendJson(res, 404, { ok: false, error: 'NOT_FOUND', message: '设备不存在。' })
+      for (const connection of this.connections) {
+        if (connection.deviceId === id) connection.abort.abort()
+      }
+      return sendJson(res, 200, { ok: true })
+    }
+    return sendJson(res, 404, { ok: false, error: 'NOT_FOUND', message: '管理接口不存在。' })
+  }
+
+  adminSnapshot() {
+    this.store.revokeExpiredPairing()
+    const pairing = this.store.ensurePairing()
+    const addresses = lanAddresses()
+    const remote = this.remoteStatus()
+    const candidates = []
+    if (remote.active && remote.publicUrl) {
+      let label = remote.publicUrl
+      try { label = new URL(remote.publicUrl).host } catch { /* use raw URL */ }
+      candidates.push({ kind: 'public', label: `公网 · ${label}`, base: remote.publicUrl })
+    }
+    for (const address of addresses) {
+      candidates.push({
+        kind: 'lan',
+        label: `局域网 · ${address.address}:${this.port}`,
+        base: `http://${address.address}:${this.port}/tessera`,
+      })
+    }
+    const invites = candidates.map((candidate) => ({
+      ...candidate,
+      qr: qrSvg(`tessera://pair?url=${encodeURIComponent(candidate.base)}&code=${pairing.code}`),
+    }))
+    return {
+      host: { ...this.hostInfo(), addresses },
+      pairing: { code: pairing.code, expiresAt: pairing.expiresAt, ttlSeconds: 300 },
+      invites,
+      remote,
+      config: this.remotePanelConfig(),
+      devices: this.store.listDevices(),
+      panelPort: this.pairingPort,
+    }
+  }
+
+  remotePanelConfig() {
+    const options = this.remote?.options || {}
+    return {
+      mode: options.mode || this.remote?.mode || 'off',
+      publicUrl: options.publicUrl || '',
+      protocol: options.protocol || 'http2',
+      hasToken: Boolean(options.token),
+      managed: Boolean(options.managed),
+    }
+  }
+
+  async saveRemoteConfig(input) {
+    const previous = this.store.remoteConfig() || {}
+    const raw = input && typeof input === 'object' ? input : {}
+    const merged = {
+      ...previous,
+      mode: typeof raw.mode === 'string' ? raw.mode : previous.mode || 'off',
+      ...(typeof raw.publicUrl === 'string' ? { publicUrl: raw.publicUrl.trim() } : {}),
+      ...(typeof raw.protocol === 'string' ? { protocol: raw.protocol.trim().toLowerCase() } : {}),
+    }
+    // The token field is write-only. Leaving it empty while editing other
+    // options keeps the previously stored token on this private desktop file.
+    if (typeof raw.token === 'string' && raw.token.trim()) merged.token = raw.token.trim()
+    if (merged.mode !== 'cloudflare-token') delete merged.token
+    try {
+      const normalized = normalizeRemoteConfig(merged, process.env, { binary: this.remote?.binary })
+      this.store.setRemoteConfig({
+        mode: normalized.mode,
+        publicUrl: normalized.publicUrl || '',
+        ...(normalized.token ? { token: normalized.token } : {}),
+        protocol: normalized.protocol,
+      })
+      if (!this.remote) {
+        const status = this.remoteStatus()
+        return status
+      }
+      return await this.remote.reconfigure(merged)
+    } catch (error) {
+      if (error instanceof RemoteConfigError) {
+        throw Object.assign(error, { code: 'INVALID_REMOTE_CONFIG', status: 400 })
+      }
+      throw error
+    }
   }
 
   pairPage(res) {
@@ -624,6 +752,37 @@ export class TesseraServer {
     await readJson(req)
     await this.controller.cancel({ sessionId })
     return sendJson(res, 200, { ok: true, cancelled: true })
+  }
+
+  async forkSession(sessionId, req, res) {
+    if (typeof this.controller.fork !== 'function') {
+      return sendJson(res, 409, { ok: false, error: 'FORK_UNAVAILABLE', message: '当前 DSH 版本不支持会话分支。' })
+    }
+    const body = await readJson(req, 4096)
+    let atSeq
+    if (body.atSeq !== undefined) {
+      if (!Number.isSafeInteger(body.atSeq) || body.atSeq < 0) {
+        return sendJson(res, 400, { ok: false, error: 'INVALID_SEQ', message: '分支位置无效。' })
+      }
+      atSeq = body.atSeq
+    }
+    const result = await this.controller.fork({ sessionId, ...(atSeq === undefined ? {} : { atSeq }) })
+    const childId = typeof result?.sessionId === 'string' ? result.sessionId : ''
+    if (!childId) return sendJson(res, 500, { ok: false, error: 'FORK_FAILED', message: '电脑没有返回新的分支会话。' })
+    return sendJson(res, 200, { ok: true, sessionId: childId })
+  }
+
+  async searchSessions(res, url) {
+    const query = String(url.searchParams.get('query') || '').replace(/\0/g, '').trim().slice(0, 500)
+    if (!query) return sendJson(res, 400, { ok: false, error: 'EMPTY_QUERY', message: '请输入要搜索的内容。' })
+    if (typeof this.controller.search !== 'function') {
+      return sendJson(res, 409, { ok: false, error: 'SEARCH_UNAVAILABLE', message: '当前 DSH 版本不支持会话搜索。' })
+    }
+    const result = await this.controller.search({ query }, AbortSignal.timeout(12_000))
+    const items = (Array.isArray(result?.items) ? result.items : [])
+      .filter((item) => item && typeof item.sessionId === 'string' && item.sessionId)
+      .map((item) => ({ sessionId: item.sessionId, snippet: typeof item.snippet === 'string' ? item.snippet : '' }))
+    return sendJson(res, 200, { ok: true, items, hasMore: Boolean(result?.hasMore) })
   }
 
   async rename(sessionId, req, res) {

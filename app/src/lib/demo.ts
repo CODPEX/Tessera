@@ -6,6 +6,7 @@ import type {
   HostInfo,
   Overview,
   PairResponse,
+  RemoteAccessConfig,
   SessionSummary,
   Transcript,
   Workspace,
@@ -31,6 +32,14 @@ const host: HostInfo = {
     onlineSince: now - 8 * MIN,
     error: null,
   },
+}
+
+let demoRemoteConfig: RemoteAccessConfig = {
+  mode: 'cloudflare-quick',
+  publicUrl: '',
+  protocol: 'http2',
+  hasToken: false,
+  managed: true,
 }
 
 const device: Device = {
@@ -217,7 +226,7 @@ function transcriptFor(id: string): Transcript {
     cwd: session.cwd,
     workspace: session.workspace,
     model: session.model,
-    messages: structuredClone(messages[session.id] || []),
+    messages: structuredClone(messages[session.id] || []).map((message, index) => ({ ...message, seq: message.seq ?? index + 1 })),
     running: session.running,
     hasMore: false,
   }
@@ -252,10 +261,44 @@ export async function demoRequest<T>(path: string, method: string, body?: unknow
   // The real bridge answers this before pairing so the client can distinguish
   // a Tessera endpoint from any other reachable LAN/HTTPS server.
   if (path === '/api/health' && method === 'GET') {
-    return { ok: true, service: 'tessera-bridge', version: '0.3.0' } as T
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('pairOffline')) {
+      throw Object.assign(new Error('模拟网络连接中断'), { code: 'BRIDGE_UNREACHABLE' })
+    }
+    return { ok: true, service: 'tessera-bridge', version: '0.4.0' } as T
   }
   if (path === '/api/remote/restart' && method === 'POST' && host.remote) {
     return ok({ ok: true, remote: host.remote }) as T
+  }
+  if (path === '/api/remote/config' && method === 'GET') {
+    return ok({ ok: true, config: demoRemoteConfig, remote: host.remote }) as T
+  }
+  if (path === '/api/remote/config' && method === 'POST') {
+    const input = (body || {}) as { mode?: typeof demoRemoteConfig.mode; publicUrl?: string; protocol?: typeof demoRemoteConfig.protocol; token?: string }
+    const mode = input.mode || 'off'
+    demoRemoteConfig = {
+      mode,
+      publicUrl: input.publicUrl || '',
+      protocol: input.protocol === 'quic' || input.protocol === 'auto' ? input.protocol : 'http2',
+      hasToken: Boolean(input.token) || (mode === 'cloudflare-token' && demoRemoteConfig.hasToken),
+      managed: mode === 'cloudflare-quick' || mode === 'cloudflare-token',
+    }
+    const labels = {
+      off: '未启用外网访问',
+      'cloudflare-quick': 'Cloudflare 快速隧道',
+      'cloudflare-token': 'Cloudflare 命名隧道',
+      external: '外部 HTTPS 入口',
+    }
+    host.remote = {
+      mode,
+      label: labels[mode],
+      state: mode === 'off' ? 'off' : mode === 'external' ? 'online' : 'starting',
+      active: mode === 'external',
+      publicUrl: mode === 'external' ? input.publicUrl || null : mode === 'off' ? null : host.remote?.publicUrl || null,
+      managed: demoRemoteConfig.managed,
+      onlineSince: mode === 'external' ? Date.now() : null,
+      error: null,
+    }
+    return ok({ ok: true, config: demoRemoteConfig, remote: host.remote }) as T
   }
   if (path === '/api/overview' && method === 'GET') {
     const registry = workspaces.map((workspace) => ({
@@ -332,6 +375,30 @@ export async function demoRequest<T>(path: string, method: string, body?: unknow
     const s = sessions.find((x) => x.id === decodeURIComponent(cancelMatch[1]))
     if (s) s.running = false
     return ok({ ok: true, cancelled: true }) as T
+  }
+  if (path.startsWith('/api/sessions/search') && method === 'GET') {
+    const query = decodeURIComponent(new URLSearchParams(path.split('?')[1] || '').get('query') || '').trim().toLowerCase()
+    const items = sessions
+      .filter((session) => `${session.title} ${session.workspace}`.toLowerCase().includes(query))
+      .slice(0, 12)
+      .map((session) => ({ sessionId: session.id, snippet: session.title }))
+    return ok({ ok: true, items, hasMore: false }) as T
+  }
+  const forkMatch = path.match(/^\/api\/sessions\/([^/]+)\/fork$/)
+  if (forkMatch && method === 'POST') {
+    const parent = sessions.find((session) => session.id === decodeURIComponent(forkMatch[1]))
+    if (!parent) return ok({ ok: true, sessionId: 'demo-fork-missing' }) as T
+    const created: SessionSummary = {
+      ...parent,
+      id: `demo-fork-${Date.now()}`,
+      title: `${parent.title}（分支）`,
+      parentSessionId: parent.id,
+      running: false,
+      updatedAt: Date.now(),
+    }
+    sessions.unshift(created)
+    messages[created.id] = (messages[parent.id] || []).map((message, index) => ({ ...message, id: `${created.id}-${index}` }))
+    return ok({ ok: true, sessionId: created.id }) as T
   }
   const renameMatch = path.match(/^\/api\/sessions\/([^/]+)$/)
   if (renameMatch && method === 'PATCH') {

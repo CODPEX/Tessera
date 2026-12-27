@@ -4,6 +4,7 @@ import {
   clearConnection,
   connectionKey,
   createSession,
+  forkSession,
   getBridgeInfo,
   getOverview,
   listSavedConnections,
@@ -13,12 +14,14 @@ import {
   revokeDevice,
   sameConnection,
   saveConnection,
+  searchSessions,
   sendPrompt,
   toTesseraError,
 } from './lib/api'
 import { useTheme } from './lib/theme'
 import { useHardwareBack } from './lib/hardwareBack'
 import { normalizeBase } from './lib/utils'
+import { useTr } from './lib/i18n'
 import type { BridgeInfo, Connection, Overview, SessionSummary, ToastMessage, ToastTone } from './types'
 import { BottomNav, type AppTab } from './components/BottomNav'
 import { DeviceSwitcher } from './components/DeviceSwitcher'
@@ -43,6 +46,7 @@ function shouldShowWelcome() {
 }
 
 export default function App() {
+  const t = useTr()
   const theme = useTheme()
   const [connection, setConnection] = useState<Connection | null>(() => loadConnection())
   const [devices, setDevices] = useState<Connection[]>(() => listSavedConnections())
@@ -55,7 +59,6 @@ export default function App() {
   const [tab, setTab] = useState<AppTab>('home')
   const [selectedSession, setSelectedSession] = useState<SessionSummary | null>(null)
   const [newChatSignal, setNewChatSignal] = useState(0)
-  const [guideOpen, setGuideOpen] = useState(false)
   const [deviceSwitcherOpen, setDeviceSwitcherOpen] = useState(false)
   const [addingDevice, setAddingDevice] = useState(false)
   const [switchingKey, setSwitchingKey] = useState<string | null>(null)
@@ -101,7 +104,6 @@ export default function App() {
     setRefreshing(false)
     setSelectedSession(null)
     setTab('home')
-    setGuideOpen(false)
     setFirstRun(false)
     setDeviceSwitcherOpen(false)
     setAddingDevice(false)
@@ -109,7 +111,7 @@ export default function App() {
     if (next) {
       setConnection(next)
       setLoading(true)
-      notify(switchedNote?.(next.hostName || '下一台已保存的桌面') || `${message ? `${message} ` : ''}已切换到 ${next.hostName || '下一台已保存的桌面'}。`, tone)
+      notify(switchedNote?.(next.hostName || t('下一台已保存的桌面', 'the next saved desktop')) || `${message ? `${message} ` : ''}${t(`已切换到 ${next.hostName || '下一台已保存的桌面'}。`, `Switched to ${next.hostName || 'the next saved desktop'}.`)}`, tone)
     } else {
       clearConnection()
       setConnection(null)
@@ -146,7 +148,7 @@ export default function App() {
       if (rejected) {
         const authError = results.find((result) => result.status === 'rejected' && toTesseraError(result.reason).code === 'UNAUTHORIZED')
         if (authError) {
-          resetToPairing('这台手机与电脑的连接已失效，请重新配对。', 'error', (name) => `与上一台电脑的连接已失效，已自动切换到 ${name}。`)
+          resetToPairing(t('这台手机与电脑的连接已失效，请重新配对。', 'This phone’s connection has expired. Pair again.'), 'error', (name) => t(`与上一台电脑的连接已失效，已自动切换到 ${name}。`, `The previous desktop connection expired. Switched to ${name}.`))
           return
         }
       }
@@ -211,7 +213,7 @@ export default function App() {
     try {
       await refreshOverview()
     } catch (rawError) {
-      notify(rawError instanceof Error ? rawError.message : '刷新失败，请稍后再试', 'error')
+      notify(rawError instanceof Error ? rawError.message : t('刷新失败，请稍后再试', 'Refresh failed. Try again shortly.'), 'error')
     }
   }, [notify, refreshOverview])
 
@@ -231,8 +233,7 @@ export default function App() {
     setTab('home')
     setConnection(stored)
     setFirstRun(false)
-    setGuideOpen(false)
-    notify(`已连接到 ${stored.hostName || stored.deviceName || '你的桌面'}`, 'success')
+    notify(t(`已连接到 ${stored.hostName || stored.deviceName || '你的桌面'}`, `Connected to ${stored.hostName || stored.deviceName || 'your desktop'}`), 'success')
   }, [notify])
 
   // Inside the first-run story the connection is saved early, but the guide
@@ -291,7 +292,7 @@ export default function App() {
   })
 
   const handleStartSession = async (prompt: string, workspaceId?: string) => {
-    if (!connection) throw new Error('请先连接你的电脑。')
+    if (!connection) throw new Error(t('请先连接你的电脑。', 'Connect your computer first.'))
     try {
       const title = prompt.replace(/\s+/g, ' ').trim().slice(0, 36)
       const { session } = await createSession(connection, { workspaceId: workspaceId || undefined, title })
@@ -304,7 +305,7 @@ export default function App() {
       const optimistic: SessionSummary = {
         ...session,
         title: title || session.title,
-        workspace: session.workspace !== '工作区' ? session.workspace : '工作区',
+      workspace: session.workspace !== '工作区' ? session.workspace : t('工作区', 'Workspace'),
         blank: false,
         running: true,
         updatedAt: Date.now(),
@@ -325,6 +326,55 @@ export default function App() {
     }
   }
 
+  const handleSearchSessions = useCallback(async (query: string) => {
+    if (!connection) return { items: [], hasMore: false }
+    try {
+      return await searchSessions(connection, query)
+    } catch (rawError) {
+      const err = toTesseraError(rawError)
+      if (err.code === 'UNAUTHORIZED') resetToPairing()
+      throw err
+    }
+  }, [connection, resetToPairing])
+
+  const handleForkSession = useCallback(async (atSeq?: number) => {
+    if (!connection || !selectedSession) throw new Error(t('当前没有可分支的会话。', 'There is no session to fork.'))
+    try {
+      const childId = await forkSession(connection, selectedSession.id, atSeq)
+      let child: SessionSummary | null = null
+      let nextOverview: Overview | null = null
+      for (let attempt = 0; attempt < 4 && !child; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 260))
+        try {
+          nextOverview = await getOverview(connection)
+          child = nextOverview.sessions.find((item) => item.id === childId) || null
+        } catch { /* the fork already exists; fall back to a local row */ }
+      }
+      if (nextOverview) setOverview(nextOverview)
+      const nextSession: SessionSummary = child || {
+        ...selectedSession,
+        id: childId,
+      title: t(`${selectedSession.title || '会话'}（分支）`, `${selectedSession.title || 'Session'} (fork)`),
+        parentSessionId: selectedSession.id,
+        running: false,
+        updatedAt: Date.now(),
+      }
+      if (!child) {
+        setOverview((previous) => previous ? {
+          ...previous,
+          sessions: [nextSession, ...previous.sessions.filter((item) => item.id !== childId)],
+          totalCount: previous.totalCount + 1,
+        } : previous)
+      }
+      setSelectedSession(nextSession)
+      return childId
+    } catch (rawError) {
+      const err = toTesseraError(rawError)
+      if (err.code === 'UNAUTHORIZED') resetToPairing()
+      throw err
+    }
+  }, [connection, resetToPairing, selectedSession])
+
   const handleDisconnect = async () => {
     if (!connection) return
     const deviceId = info?.device?.id
@@ -338,14 +388,14 @@ export default function App() {
       }
     }
     if (unreachable) {
-      resetToPairing('已清除本机连接。电脑暂时不可达，访问令牌未能在线撤销。', 'default')
+      resetToPairing(t('已清除本机连接。电脑暂时不可达，访问令牌未能在线撤销。', 'Local connection cleared. The desktop was unreachable, so its token could not be revoked online.'), 'default')
       return
     }
-    resetToPairing(deviceId ? '已断开连接，并撤销当前设备的访问令牌。' : '已清除本机保存的连接。', 'success')
+    resetToPairing(deviceId ? t('已断开连接，并撤销当前设备的访问令牌。', 'Disconnected and revoked this device’s token.') : t('已清除本机保存的连接。', 'Cleared the saved connection from this phone.'), 'success')
   }
 
   const handleExpired = useCallback(() => {
-    resetToPairing('连接已失效，请在电脑上重新生成配对码。', 'error')
+    resetToPairing(t('连接已失效，请在电脑上重新生成配对码。', 'The connection expired. Generate a new pairing code on your computer.'), 'error')
   }, [resetToPairing])
 
   // Keep the bearer token, but move the transport to another entrance that
@@ -353,7 +403,7 @@ export default function App() {
   // APIs with the existing token before replacing the stored address, so a
   // typo, a dead tunnel or a different server can never become the active one.
   const handleSwitchBase = useCallback(async (nextBase: string) => {
-    if (!connection) throw new Error('当前没有可用的连接。')
+    if (!connection) throw new Error(t('当前没有可用的连接。', 'No active connection is available.'))
     const normalized = normalizeBase(nextBase)
     if (normalized === normalizeBase(connection.base)) return
     const candidate: Connection = { ...connection, base: normalized }
@@ -379,7 +429,7 @@ export default function App() {
     if (!connection || switchingKey) return
     if (sameConnection(target, connection) && normalizeBase(target.base) === normalizeBase(connection.base)) {
       setDeviceSwitcherOpen(false)
-      notify(`${info?.host?.name || target.hostName || '这台电脑'} 已在使用中`, 'default')
+    notify(t(`${info?.host?.name || target.hostName || '这台电脑'} 已在使用中`, `${info?.host?.name || target.hostName || 'This computer'} is already active`), 'default')
       return
     }
     const key = connectionKey(target)
@@ -401,16 +451,15 @@ export default function App() {
       setLoading(false)
       setRefreshing(false)
       setSelectedSession(null)
-      setGuideOpen(false)
       setTab('home')
       setConnection(active)
       setSwitchingKey(null)
       setDeviceSwitcherOpen(false)
-      notify(`已切换到 ${nextInfo.host?.name || stored.hostName || '另一台桌面'}`, 'success')
+    notify(t(`已切换到 ${nextInfo.host?.name || stored.hostName || '另一台桌面'}`, `Switched to ${nextInfo.host?.name || stored.hostName || 'another desktop'}`), 'success')
     } catch (rawError) {
       setSwitchingKey(null)
       const err = toTesseraError(rawError)
-      notify(`未能切换到这台电脑：${err.message}`, 'error')
+    notify(t(`未能切换到这台电脑：${err.message}`, `Could not switch to this computer: ${err.message}`), 'error')
     }
   }, [connection, info?.host?.name, notify, switchingKey])
 
@@ -440,10 +489,12 @@ export default function App() {
         />
       ) : selectedSession ? (
         <ChatScreen
+          key={selectedSession.id}
           connection={connection}
           session={selectedSession}
           onBack={handleBackFromChat}
           onSessionPatch={handleSessionPatch}
+          onForkSession={handleForkSession}
           onSessionExpired={handleExpired}
           onToast={notify}
         />
@@ -461,6 +512,7 @@ export default function App() {
                 onRefresh={() => void refreshFromHome()}
                 onOpenSession={handleOpenSession}
                 onStartSession={handleStartSession}
+                onSearchSessions={handleSearchSessions}
                 onOpenDevice={() => setTab('device')}
                 onToast={notify}
               />
@@ -479,7 +531,7 @@ export default function App() {
                 theme={theme.preference}
                 onTheme={theme.setPreference}
                 onRefresh={refreshOverview}
-                onGuide={() => setGuideOpen(true)}
+                onOpenDevice={() => setTab('device')}
                 onDisconnect={handleDisconnect}
                 onToast={notify}
               />
@@ -487,20 +539,14 @@ export default function App() {
               <AboutScreen
                 connection={connection}
                 info={info}
-                onGuide={() => setGuideOpen(true)}
                 onToast={notify}
               />
             )}
           </div>
           <BottomNav
             tab={tab}
-            onTab={(next) => {
-              if (next === 'device') {
-                setDeviceSwitcherOpen(true)
-                return
-              }
-              setTab(next)
-            }}
+            onTab={setTab}
+            onDeskPill={() => setDeviceSwitcherOpen(true)}
             activeCount={activeCount}
             hostName={host?.name}
             onRefresh={() => void refreshFromHome()}
@@ -525,16 +571,6 @@ export default function App() {
           setTab('device')
         }}
       />
-      {guideOpen && connection && (
-        <Onboarding
-          existingConnection={connection}
-          existingInfo={info}
-          onPaired={onOnboardingPaired}
-          onFinish={() => setGuideOpen(false)}
-          onExit={() => setGuideOpen(false)}
-          notify={notify}
-        />
-      )}
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </>
   )

@@ -1,13 +1,14 @@
 import { cn } from '../lib/utils'
 import { Icon } from './Icon'
+import { useTr } from '../lib/i18n'
 
 export type AppTab = 'home' | 'device' | 'settings' | 'about'
 
-const TABS: { id: AppTab; label: string; icon: 'message' | 'devices' | 'settings' | 'info' }[] = [
-  { id: 'home', label: '会话', icon: 'message' },
-  { id: 'device', label: '设备', icon: 'devices' },
-  { id: 'settings', label: '设置', icon: 'settings' },
-  { id: 'about', label: '关于', icon: 'info' },
+const TABS: { id: AppTab; zh: string; en: string; icon: 'message' | 'devices' | 'settings' | 'info' }[] = [
+  { id: 'home', zh: '会话', en: 'Chats', icon: 'message' },
+  { id: 'device', zh: '设备', en: 'Devices', icon: 'devices' },
+  { id: 'settings', zh: '设置', en: 'Settings', icon: 'settings' },
+  { id: 'about', zh: '关于', en: 'About', icon: 'info' },
 ]
 
 /**
@@ -18,6 +19,7 @@ const TABS: { id: AppTab; label: string; icon: 'message' | 'devices' | 'settings
 export function BottomNav({
   tab,
   onTab,
+  onDeskPill,
   activeCount,
   hostName,
   onRefresh,
@@ -25,20 +27,22 @@ export function BottomNav({
 }: {
   tab: AppTab
   onTab: (tab: AppTab) => void
+  onDeskPill?: () => void
   activeCount: number
   hostName?: string
   onRefresh?: () => void
   refreshing?: boolean
 }) {
-  const deskName = hostName?.trim() || '我的桌面'
+  const t = useTr()
+  const deskName = hostName?.trim() || t('我的桌面', 'My desktop')
   return (
     <div className="bottom-nav-wrap astro-dock">
       <div className="astro-dock__status">
         <button
           type="button"
           className="astro-desk-pill"
-          onClick={() => onTab('device')}
-          aria-label={`${deskName}，${activeCount > 0 ? `${activeCount} 个任务进行中` : '已连接'}，查看设备`}
+          onClick={() => (onDeskPill ? onDeskPill() : onTab('device'))}
+          aria-label={t(`${deskName}，${activeCount > 0 ? `${activeCount} 个任务进行中` : '已连接'}，切换设备`, `${deskName}, ${activeCount > 0 ? `${activeCount} active tasks` : 'connected'}, switch device`)}
         >
           <span className={cn('astro-desk-pill__dot', activeCount > 0 && 'is-working')} aria-hidden="true" />
           <span className="astro-desk-pill__name">{deskName}</span>
@@ -48,7 +52,7 @@ export function BottomNav({
               {activeCount}
             </span>
           ) : (
-            <span className="astro-desk-pill__live">在线</span>
+            <span className="astro-desk-pill__live">{t('在线', 'Online')}</span>
           )}
           <Icon name="chevron-right" size={15} />
         </button>
@@ -57,13 +61,13 @@ export function BottomNav({
           className={cn('astro-dock__round', refreshing && 'is-refreshing')}
           onClick={onRefresh}
           disabled={!onRefresh || refreshing}
-          aria-label="刷新电脑状态"
+          aria-label={t('刷新电脑状态', 'Refresh desktop status')}
         >
           <Icon name="refresh" size={20} />
         </button>
       </div>
 
-      <nav className="astro-tabs" aria-label="主导航">
+      <nav className="astro-tabs" aria-label={t('主导航', 'Main navigation')}>
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -76,7 +80,7 @@ export function BottomNav({
               <Icon name={item.icon} size={22} strokeWidth={1.55} />
               {item.id === 'home' && activeCount > 0 && <span className="astro-tab__badge">{activeCount}</span>}
             </span>
-            <span>{item.label}</span>
+            <span>{t(item.zh, item.en)}</span>
           </button>
         ))}
       </nav>

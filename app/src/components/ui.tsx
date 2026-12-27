@@ -4,7 +4,20 @@ import { SmoothCapsule } from '@claralight-design/smooth-capsule'
 import { cn } from '../lib/utils'
 import { useHardwareBack } from '../lib/hardwareBack'
 import type { ToastMessage } from '../types'
+import { bi } from '../lib/i18n'
 import { Icon, type IconName } from './Icon'
+
+function accentTail(text: string) {
+  const match = text.match(/^(.*?)([\p{Script=Han}]{2}|[A-Za-z0-9][\w.-]*)([。！？.!?]?)$/u)
+  return match ? { lead: match[1], accent: `${match[2]}${match[3] || ''}` } : { lead: text, accent: '' }
+}
+
+/** Large headings use a colored final word while preserving a single shared rule. */
+export function AccentTitle({ text, accent }: { text: string; accent?: string }) {
+  const parts = accent ? { lead: text.slice(0, Math.max(0, text.length - accent.length)), accent } : accentTail(text)
+  const joined = parts.lead.length > 0
+  return <span className="title-text">{parts.lead}{parts.accent && <span className={joined ? 'title-accent title-accent--joined' : 'title-accent'}>{parts.accent}</span>}</span>
+}
 
 type CapsuleVariant = 'primary' | 'soft' | 'glass' | 'ghost' | 'danger' | 'ink' | 'active'
 type CapsuleSize = 'sm' | 'md' | 'lg' | 'xl'
@@ -103,7 +116,7 @@ export function IconButton({ icon, label, size = 'md', tone = 'glass', className
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <span className={cn('spinner', className)} aria-label="加载中" />
+  return <span className={cn('spinner', className)} aria-label={bi('加载中', 'Loading')} />
 }
 
 export function Sheet({
@@ -137,15 +150,15 @@ export function Sheet({
   // floating dock paint over the sheet on real devices.
   return createPortal(
     <div className="sheet-layer">
-      <button type="button" className="sheet-backdrop" aria-label="关闭弹窗" onClick={onClose} />
+      <button type="button" className="sheet-backdrop" aria-label={bi('关闭弹窗', 'Close dialog')} onClick={onClose} />
       <section className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet__handle" aria-hidden="true" />
         <header className="sheet__header">
           <div>
             {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-            <h2>{title}</h2>
+            <h2><AccentTitle text={title} /></h2>
           </div>
-          <IconButton icon="close" label="关闭" size="sm" onClick={onClose} />
+          <IconButton icon="close" label={bi('关闭', 'Close')} size="sm" onClick={onClose} />
         </header>
         <div className="sheet__body">{children}</div>
       </section>

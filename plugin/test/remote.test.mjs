@@ -192,6 +192,31 @@ test('a managed tunnel can be restarted after exhausting its automatic retries',
   await remote.stop()
 })
 
+test('reconfigure swaps transport modes in place and disposes the old child', async () => {
+  const children = [fakeChild(), fakeChild()]
+  let spawns = 0
+  const remote = new RemoteAccess({
+    port: 8787, env: {}, config: { mode: 'cloudflare-quick', startTimeoutMs: 1_000, maxRestarts: 0 }, logger: quietLogger,
+    spawnImpl: () => children[spawns++],
+  })
+  remote.start()
+  children[0].stderr.write('https://first-calm-river-42.trycloudflare.com\n')
+  await tick()
+  assert.equal(remote.status().active, true)
+  const quick = await remote.reconfigure({ mode: 'cloudflare-quick', startTimeoutMs: 1_000, maxRestarts: 0 })
+  assert.equal(children[0].killed, true)
+  assert.equal(quick.mode, 'cloudflare-quick')
+  assert.equal(spawns, 2)
+  children[1].stderr.write('https://second-tidy-meadow-84.trycloudflare.com\n')
+  await tick()
+  const external = await remote.reconfigure({ mode: 'external', publicUrl: 'https://desk.example.com' })
+  assert.equal(children[1].killed, true)
+  assert.equal(external.mode, 'external')
+  assert.equal(external.active, true)
+  assert.equal(external.publicUrl, 'https://desk.example.com/tessera')
+  await remote.stop()
+})
+
 test('reports a scheduled automatic retry without exposing process details', async () => {
   const child = fakeChild()
   const remote = new RemoteAccess({
@@ -238,7 +263,7 @@ test('public bridge hides pairing secrets; loopback admin advertises the public 
     const health = await (await fetch(`${base}/api/health`)).json()
     assert.equal(health.remote.active, true)
     assert.equal(health.version, BRIDGE_VERSION)
-    assert.equal(health.version, '0.3.0')
+    assert.equal(health.version, '0.4.0')
     assert.equal(health.remote.publicUrl, 'https://desk.example.com/tessera')
     const pairing = server.store.ensurePairing()
     const publicPage = await fetch(`${base}/tessera`, { headers: { host: 'desk.example.com' } })
