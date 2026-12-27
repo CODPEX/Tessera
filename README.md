@@ -138,7 +138,7 @@ build.ps1 · build.cmd        根目录一键构建脚本
 | Node.js | 24（最低 22） |
 | Java | JDK 17 |
 | Rust | stable，含 `aarch64-linux-android` 与 `x86_64-linux-android` |
-| Android SDK | API 37 |
+| Android SDK | Android 17 / API 37.0（`platforms;android-37.0`） |
 | Android Build Tools | 37.0.0，包含 `zipalign` 与 `apksigner` |
 | Android NDK | 27.0.12077973 |
 
