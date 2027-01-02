@@ -263,7 +263,7 @@ test('public bridge hides pairing secrets; loopback admin advertises the public 
     const health = await (await fetch(`${base}/api/health`)).json()
     assert.equal(health.remote.active, true)
     assert.equal(health.version, BRIDGE_VERSION)
-    assert.equal(health.version, '0.4.0')
+  assert.equal(health.version, '0.5.0')
     assert.equal(health.remote.publicUrl, 'https://desk.example.com/tessera')
     const pairing = server.store.ensurePairing()
     const publicPage = await fetch(`${base}/tessera`, { headers: { host: 'desk.example.com' } })

@@ -1,6 +1,6 @@
 {
   "name": "dsh-tessera-bridge",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Tessera Bridge — connect your phone to DeepSeek Harness over LAN or an encrypted public tunnel.",
   "repository": {
     "type": "git",

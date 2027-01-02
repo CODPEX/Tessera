@@ -14,7 +14,7 @@ import {
   transcriptPublic,
 } from './normalize.js'
 
-export const BRIDGE_VERSION = '0.4.0'
+export const BRIDGE_VERSION = '0.5.0'
 
 const JSON_LIMIT = 1024 * 1024
 // An opening snapshot budgets every committed assistant message, including

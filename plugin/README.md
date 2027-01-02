@@ -2,11 +2,11 @@
 
 **Tessera · 织光** 的电脑端 DSH 原生插件。它在 DSH 进程内运行一个小型桥接服务，让 Android 手机上的 Tessera 连接并继续你的 DeepSeek Harness 会话。默认走局域网；离开 Wi‑Fi 时可启用 Cloudflare 快速隧道、命名隧道或自有 HTTPS 入口。插件只调用 DSH 的公开工作区注册表与会话能力，不修改 Web GUI、不把 DSH 桌面本身暴露到公网。
 
-当前版本 **0.4.0**；协议 0.4.0。桌面端直接嵌入 DSH 的原生设置区与侧栏入口，并支持通过 UI 管理配对、设备和公网隧道；手机端「设备」页也能读取并保存同一份远程入口配置。
+当前版本 **0.5.0**；协议 0.4.0。桌面端直接嵌入 DSH 的原生设置区与侧栏入口，并支持通过 UI 管理配对、设备和公网隧道；手机端「设备」页也能读取并保存同一份远程入口配置。
 
 ## 安装与配对
 
-把本目录或发布包 `dsh-tessera-bridge-0.4.0.tgz` 安装到 DSH 插件管理并启用。客户端模块会注册两项原生入口：**设置 → Tessera 手机桥接**，以及**左侧栏底部的手机图标**；两者打开同一个面板，不需要离开 DSH 去浏览器找配对页。默认配置：
+把本目录或发布包 `dsh-tessera-bridge-0.5.0.tgz` 安装到 DSH 插件管理并启用。客户端模块会注册两项原生入口：**设置 → Tessera 手机桥接**，以及**左侧栏底部的手机图标**；两者打开同一个面板，不需要离开 DSH 去浏览器找配对页。默认配置：
 
 发布后也可以直接从 npm 安装：`dsh plugin --profile <profile> add dsh-tessera-bridge`。dshmarket 通过 npm 的 `dsh-plugin` keyword 与 `repository` 元数据发现新版本，首次目录条目位于 `data/plugins/codpex__Tessera.yml`。
 

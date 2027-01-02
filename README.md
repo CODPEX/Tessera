@@ -66,7 +66,7 @@ dsh plugin --profile <profile> add dsh-tessera-bridge
 也可以直接安装本地 `.tgz`：
 
 ```powershell
-dsh plugin --profile <profile> add .\dsh-tessera-bridge-0.4.0.tgz
+dsh plugin --profile <profile> add .\dsh-tessera-bridge-0.5.0.tgz
 ```
 
 安装或升级后重启 DSH。插件会注册两个入口：
@@ -252,8 +252,8 @@ node test/client.test.mjs
 示例：
 
 ```bash
-git tag -a v0.11.0 -m "Tessera 0.11.0"
-git push origin v0.11.0
+git tag -a v0.12.0 -m "Tessera 0.12.0"
+git push origin v0.12.0
 ```
 
 手动运行工作流时默认只上传 Actions artifact；没有签名 Secrets 时会生成带 `unsigned` 标识的验证 APK。勾选 `publish` 才会强制签名并对外发布 Release、npm 包和 dshmarket 目录 PR。

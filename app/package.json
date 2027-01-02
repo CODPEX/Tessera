@@ -1,7 +1,7 @@
 {
   "name": "tessera-mobile",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "description": "Tessera 织光 — a serene, editorial mobile bridge between your phone and DeepSeek Harness.",
   "scripts": {

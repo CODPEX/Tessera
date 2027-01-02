@@ -6,8 +6,8 @@
 
 ```bash
 git push origin main
-git tag -a v0.11.0 -m "Tessera 0.11.0"
-git push origin v0.11.0
+git tag -a v0.12.0 -m "Tessera 0.12.0"
+git push origin v0.12.0
 ```
 
 手动触发时 `publish` 默认关闭，只验证并上传 Actions artifact；确认版本、Secrets 和目标无误后再勾选 `publish`。标签推送会直接进入完整发布流程。
@@ -61,8 +61,8 @@ dshmarket 没有供第三方直接调用的“上传插件”写接口。它从 
 本地可以用 `zipalign`、`apksigner` 对 `app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk` 完成同样的 v2/v3 签名，并运行：
 
 ```powershell
-apksigner verify --verbose releases/Tessera-0.11.0-android-universal.apk
-Get-FileHash releases/Tessera-0.11.0-android-universal.apk -Algorithm SHA256
+apksigner verify --verbose releases/Tessera-0.12.0-android-universal.apk
+Get-FileHash releases/Tessera-0.12.0-android-universal.apk -Algorithm SHA256
 ```
 
 `releases/SHA256SUMS.txt` 列出当前本地发布产物。`releases/` 中二进制不进入 Git 历史，GitHub Release 资产由工作流构建上传。
@@ -71,7 +71,7 @@ Get-FileHash releases/Tessera-0.11.0-android-universal.apk -Algorithm SHA256
 
 ```powershell
 $env:JAVA_HOME = "C:\path\to\jdk-17"
-.\scripts\verify-release.ps1 -Version 0.11.0 -BuildTools "C:\path\to\android-sdk\build-tools\37.0.0"
+.\scripts\verify-release.ps1 -Version 0.12.0 -BuildTools "C:\path\to\android-sdk\build-tools\37.0.0"
 ```
 
-本机最终校验输出：`SHA256 OK 5ddd10e4c28a6ced933aeb22f1cafe774c1e3d07646325c0b3c4ee4872aeceba`、`SIGNATURE OK APK Signature Scheme v2 + v3`、`METADATA OK com.codpex.tessera 0.11.0; arm64-v8a + x86_64`。GitHub 工作流另外使用 `actionlint v1.7.12` 校验通过（退出码 0）。
+本机最终校验输出：`SHA256 OK 8a89405432b69f5fe3cd243c25fad9a9c6e3d5596ab94f4794314e1785a8ce18`、`SIGNATURE OK APK Signature Scheme v2 + v3`、`METADATA OK com.codpex.tessera 0.12.0; arm64-v8a + x86_64`。GitHub 工作流另外使用 `actionlint v1.7.12` 校验通过（退出码 0）。

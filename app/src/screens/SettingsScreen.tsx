@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BridgeInfo, Connection, ThemePreference } from '../types'
-import { APP_VERSION, BRIDGE_PROTOCOL } from '../lib/appMeta'
+import { APP_VERSION, BRIDGE_PROTOCOL, BRIDGE_VERSION } from '../lib/appMeta'
 import { useLanguage, useTr, type UiLanguage } from '../lib/i18n'
 import { copyText } from '../lib/native'
 import { cn, hostName, normalizeBase } from '../lib/utils'
@@ -40,7 +40,7 @@ export function SettingsScreen({ connection, info, online = true, checking = fal
   const hostDisplay = hostName(host?.name || connection.hostName || '') || t('你的桌面', 'Your desktop')
   const address = normalizeBase(connection.base).replace(/^https?:\/\//, '')
   const currentTheme = THEMES.find((item) => item.value === theme) || THEMES[0]
-  const bridgeVersion = host?.bridgeVersion || BRIDGE_PROTOCOL
+  const bridgeVersion = host?.bridgeVersion || BRIDGE_VERSION
   const isRemote = /^https:/i.test(connection.base)
   const entryMode = isRemote ? t('HTTPS 公网入口', 'HTTPS public entry') : t('局域网直连', 'LAN direct')
   const bridgeStatus = checking ? t('检测中', 'Checking') : !online ? t('离线', 'Offline') : t(`在线${latencyMs != null ? ` · ${latencyMs} ms` : ''}`, `Online${latencyMs != null ? ` · ${latencyMs} ms` : ''}`)

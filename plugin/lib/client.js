@@ -291,7 +291,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'tessera-root' },
         h('section', { className: 'tessera-hero' },
-          h('div', {}, h('div', { className: 'tessera-kicker' }, 'TESSERA MOBILE BRIDGE'), h('h2', {}, L('把桌面，握在手里。', 'Your desktop, within reach.')), h('p', {}, `${snapshot?.host?.name || L('这台电脑', 'This computer')} · Bridge ${snapshot?.host?.bridgeVersion || '0.4.0'} · ${L('局域网端口', 'LAN port')} ${snapshot?.host?.port || 8787}`)),
+          h('div', {}, h('div', { className: 'tessera-kicker' }, 'TESSERA MOBILE BRIDGE'), h('h2', {}, L('把桌面，握在手里。', 'Your desktop, within reach.')), h('p', {}, `${snapshot?.host?.name || L('这台电脑', 'This computer')} · Bridge ${snapshot?.host?.bridgeVersion || '0.5.0'} · ${L('局域网端口', 'LAN port')} ${snapshot?.host?.port || 8787}`)),
           h('span', { className: 'tessera-live' }, h('i'), L('Tessera 已就绪', 'Tessera ready'))
         ),
         message ? h('p', { className: 'tessera-message', 'data-tone': message.tone, role: 'status' }, message.text) : null,

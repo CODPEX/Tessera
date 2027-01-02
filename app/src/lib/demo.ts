@@ -20,7 +20,7 @@ const host: HostInfo = {
   name: 'Nebula Studio',
   platform: 'win32',
   port: 8787,
-  bridgeVersion: '0.3.0',
+    bridgeVersion: '0.5.0',
   addresses: [{ name: 'Wi-Fi', address: '192.168.1.42' }],
   remote: {
     mode: 'cloudflare-quick',
@@ -264,7 +264,7 @@ export async function demoRequest<T>(path: string, method: string, body?: unknow
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('pairOffline')) {
       throw Object.assign(new Error('模拟网络连接中断'), { code: 'BRIDGE_UNREACHABLE' })
     }
-    return { ok: true, service: 'tessera-bridge', version: '0.4.0' } as T
+    return { ok: true, service: 'tessera-bridge', version: '0.5.0' } as T
   }
   if (path === '/api/remote/restart' && method === 'POST' && host.remote) {
     return ok({ ok: true, remote: host.remote }) as T

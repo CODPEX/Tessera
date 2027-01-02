@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BridgeInfo, Connection } from '../types'
-import { APP_VERSION, BRIDGE_PROTOCOL } from '../lib/appMeta'
+import { APP_VERSION, BRIDGE_PROTOCOL, BRIDGE_VERSION } from '../lib/appMeta'
 import { copyText } from '../lib/native'
 import { useTr } from '../lib/i18n'
 import { cn, hostName, platformLabel } from '../lib/utils'
@@ -28,7 +28,7 @@ export function AboutScreen({ connection, info, online = true, latencyMs = null,
   const [scrolled, setScrolled] = useState(false)
   const host = info?.host
   const hostDisplay = hostName(host?.name || connection.hostName || '') || t('这台电脑', 'This computer')
-  const bridgeVersion = host?.bridgeVersion || BRIDGE_PROTOCOL
+  const bridgeVersion = host?.bridgeVersion || BRIDGE_VERSION
   const platform = host?.platform ? platformLabel(host.platform, true) : '桌面端'
   const isRemote = /^https:/i.test(connection.base)
   const mode = isRemote ? t('HTTPS 远程入口', 'HTTPS remote entry') : t('局域网直连', 'LAN direct')
