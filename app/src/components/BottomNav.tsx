@@ -22,6 +22,9 @@ export function BottomNav({
   onDeskPill,
   activeCount,
   hostName,
+  online = true,
+  checking = false,
+  latencyMs = null,
   onRefresh,
   refreshing = false,
 }: {
@@ -30,11 +33,16 @@ export function BottomNav({
   onDeskPill?: () => void
   activeCount: number
   hostName?: string
+  online?: boolean
+  checking?: boolean
+  latencyMs?: number | null
   onRefresh?: () => void
   refreshing?: boolean
 }) {
   const t = useTr()
   const deskName = hostName?.trim() || t('我的桌面', 'My desktop')
+  const statusText = checking ? t('检测中', 'Checking') : !online ? t('离线', 'Offline') : t('在线', 'Online')
+  const statusDetail = !checking && online && latencyMs != null ? ` · ${latencyMs} ms` : ''
   return (
     <div className="bottom-nav-wrap astro-dock">
       <div className="astro-dock__status">
@@ -42,11 +50,15 @@ export function BottomNav({
           type="button"
           className="astro-desk-pill"
           onClick={() => (onDeskPill ? onDeskPill() : onTab('device'))}
-          aria-label={t(`${deskName}，${activeCount > 0 ? `${activeCount} 个任务进行中` : '已连接'}，切换设备`, `${deskName}, ${activeCount > 0 ? `${activeCount} active tasks` : 'connected'}, switch device`)}
+          aria-label={t(`${deskName}，${statusText}${statusDetail}，切换设备`, `${deskName}, ${statusText}${statusDetail}, switch device`)}
         >
-          <span className={cn('astro-desk-pill__dot', activeCount > 0 && 'is-working')} aria-hidden="true" />
+          <span className={cn('astro-desk-pill__dot', online && activeCount > 0 && 'is-working', !online && !checking && 'is-offline', checking && 'is-checking')} aria-hidden="true" />
           <span className="astro-desk-pill__name">{deskName}</span>
-          {activeCount > 0 ? (
+          {checking ? (
+            <span className="astro-desk-pill__live">{t('检测中', 'Checking')}</span>
+          ) : !online ? (
+            <span className="astro-desk-pill__live astro-desk-pill__live--offline">{t('离线', 'Offline')}</span>
+          ) : activeCount > 0 ? (
             <span className="astro-desk-pill__count" aria-hidden="true">
               <span className="astro-desk-pill__meter"><i /><i /><i /></span>
               {activeCount}
@@ -54,6 +66,7 @@ export function BottomNav({
           ) : (
             <span className="astro-desk-pill__live">{t('在线', 'Online')}</span>
           )}
+          {!checking && online && latencyMs != null && <span className="astro-desk-pill__latency">{latencyMs} ms</span>}
           <Icon name="chevron-right" size={15} />
         </button>
         <button

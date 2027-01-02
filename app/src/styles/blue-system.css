@@ -263,3 +263,31 @@
 .select-control:focus-within .select-control__arrow { color: var(--accent-ink); background: var(--accent-soft); transform: translateY(-50%) rotate(180deg); }
 .select-control--large .select-control__arrow { width: 34px; height: 34px; border-radius: 12px; right: 11px; }
 :root[data-theme] .settings-language-control select { min-height: 50px; padding: 0 50px 0 14px !important; border-radius: 14px !important; font-size: 13px; }
+
+/* Bridge state is explicit: cached desktop names remain visible while offline,
+   and latency is reported from the measured bridge-info round trip. */
+.astro-desk-pill__dot.is-offline {
+  background: #78859a;
+  box-shadow: 0 0 0 3px rgba(120, 133, 154, 0.14);
+}
+.astro-desk-pill__dot.is-checking {
+  background: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: astroDockBreathe 1.2s ease-in-out infinite;
+}
+.astro-desk-pill__live--offline { color: #aab4c3; }
+.astro-desk-pill__latency {
+  flex: 0 0 auto;
+  color: var(--astro-dock-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.device-switcher__name em.is-offline {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.device-switcher__row.is-offline .device-switcher__icon { color: var(--muted); }
+:root[data-theme] .device-page .desk-card__online.is-offline,
+:root[data-theme] .about-identity__status.is-offline { color: var(--muted); }

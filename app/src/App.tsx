@@ -35,6 +35,7 @@ import { AboutScreen } from './screens/AboutScreen'
 import { Onboarding } from './screens/Onboarding'
 
 const ONBOARDING_KEY = 'tessera.onboarding.v1'
+type BridgeState = 'checking' | 'online' | 'offline'
 
 function shouldShowWelcome() {
   if (loadConnection()) return false
@@ -54,6 +55,8 @@ export default function App() {
   const [info, setInfo] = useState<BridgeInfo | null>(null)
   const [overview, setOverview] = useState<Overview | null>(null)
   const [loading, setLoading] = useState(Boolean(connection))
+  const [bridgeState, setBridgeState] = useState<BridgeState>(() => (loadConnection() ? 'checking' : 'offline'))
+  const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<AppTab>('home')
@@ -100,6 +103,8 @@ export default function App() {
     setDevices(listSavedConnections())
     setInfo(null)
     setOverview(null)
+    setBridgeState(next ? 'checking' : 'offline')
+    setLatencyMs(null)
     setError('')
     setRefreshing(false)
     setSelectedSession(null)
@@ -126,6 +131,8 @@ export default function App() {
       setOverview(null)
       setError('')
       setLoading(false)
+      setBridgeState('offline')
+      setLatencyMs(null)
       return undefined
     }
     let disposed = false
@@ -136,12 +143,19 @@ export default function App() {
       setOverview(cached.overview)
       setError('')
       setLoading(false)
+      setBridgeState('online')
       return undefined
     }
     setLoading(true)
     setError('')
+    setBridgeState('checking')
     void (async () => {
-      const results = await Promise.allSettled([getBridgeInfo(connection), getOverview(connection)])
+      const infoStarted = performance.now()
+      const timedInfo = getBridgeInfo(connection).then((value) => ({
+        value,
+        latencyMs: Math.max(1, Math.round(performance.now() - infoStarted)),
+      }))
+      const results = await Promise.allSettled([timedInfo, getOverview(connection)])
       if (disposed) return
       const [infoResult, overviewResult] = results
       const rejected = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
@@ -153,7 +167,8 @@ export default function App() {
         }
       }
       if (infoResult.status === 'fulfilled') {
-        const nextInfo = infoResult.value
+        const nextInfo = infoResult.value.value
+        setLatencyMs(infoResult.value.latencyMs)
         setInfo(nextInfo)
         if (nextInfo?.device?.id || nextInfo?.host?.name) {
           try {
@@ -174,6 +189,7 @@ export default function App() {
       } else {
         setError(toTesseraError(overviewResult.reason).message)
       }
+      setBridgeState(infoResult.status === 'fulfilled' || overviewResult.status === 'fulfilled' ? 'online' : 'offline')
       setLoading(false)
     })()
     return () => {
@@ -185,22 +201,25 @@ export default function App() {
     if (!connection) return
     setRefreshing(true)
     try {
-      const [overviewResult, infoResult] = await Promise.allSettled([getOverview(connection), getBridgeInfo(connection)])
-      if (infoResult.status === 'fulfilled') setInfo(infoResult.value)
-      if (overviewResult.status === 'rejected') {
-        const err = toTesseraError(overviewResult.reason)
-        if (err.code === 'UNAUTHORIZED') {
-          resetToPairing()
-          throw err
-        }
-        throw err
+      const infoStarted = performance.now()
+      const timedInfo = getBridgeInfo(connection).then((value) => ({
+        value,
+        latencyMs: Math.max(1, Math.round(performance.now() - infoStarted)),
+      }))
+      const [overviewResult, infoResult] = await Promise.allSettled([getOverview(connection), timedInfo])
+      if (infoResult.status === 'fulfilled') {
+        setInfo(infoResult.value.value)
+        setLatencyMs(infoResult.value.latencyMs)
       }
-      if (infoResult.status === 'rejected') {
-        const err = toTesseraError(infoResult.reason)
-        if (err.code === 'UNAUTHORIZED') {
-          resetToPairing()
-          throw err
-        }
+      const unauthorized = [overviewResult, infoResult]
+        .find((result) => result.status === 'rejected' && toTesseraError(result.reason).code === 'UNAUTHORIZED')
+      if (unauthorized && unauthorized.status === 'rejected') {
+        resetToPairing()
+        throw toTesseraError(unauthorized.reason)
+      }
+      setBridgeState(overviewResult.status === 'fulfilled' || infoResult.status === 'fulfilled' ? 'online' : 'offline')
+      if (overviewResult.status === 'rejected') {
+        throw toTesseraError(overviewResult.reason)
       }
       setOverview(overviewResult.value)
       setError('')
@@ -223,6 +242,8 @@ export default function App() {
     setDevices(listSavedConnections())
     setInfo(null)
     setOverview(null)
+    setBridgeState('checking')
+    setLatencyMs(null)
     setLoading(true)
     setRefreshing(false)
     setError('')
@@ -429,12 +450,22 @@ export default function App() {
     if (!connection || switchingKey) return
     if (sameConnection(target, connection) && normalizeBase(target.base) === normalizeBase(connection.base)) {
       setDeviceSwitcherOpen(false)
-    notify(t(`${info?.host?.name || target.hostName || '这台电脑'} 已在使用中`, `${info?.host?.name || target.hostName || 'This computer'} is already active`), 'default')
+      if (bridgeState !== 'online') {
+        try {
+          await refreshOverview()
+          notify(t(`已重新连接到 ${info?.host?.name || target.hostName || '这台电脑'}`, `Reconnected to ${info?.host?.name || target.hostName || 'this computer'}`), 'success')
+        } catch (rawError) {
+          notify(rawError instanceof Error ? rawError.message : t('电脑仍然离线', 'The computer is still offline'), 'error')
+        }
+      } else {
+        notify(t(`${info?.host?.name || target.hostName || '这台电脑'} 已在使用中`, `${info?.host?.name || target.hostName || 'This computer'} is already active`), 'default')
+      }
       return
     }
     const key = connectionKey(target)
     setSwitchingKey(key)
     try {
+      const started = performance.now()
       const [nextInfo, nextOverview] = await Promise.all([getBridgeInfo(target), getOverview(target)])
       const stored = saveConnection({
         ...target,
@@ -447,6 +478,8 @@ export default function App() {
       setDevices(listSavedConnections())
       setInfo(nextInfo)
       setOverview(nextOverview)
+      setBridgeState('online')
+      setLatencyMs(Math.max(1, Math.round(performance.now() - started)))
       setError('')
       setLoading(false)
       setRefreshing(false)
@@ -461,7 +494,7 @@ export default function App() {
       const err = toTesseraError(rawError)
     notify(t(`未能切换到这台电脑：${err.message}`, `Could not switch to this computer: ${err.message}`), 'error')
     }
-  }, [connection, info?.host?.name, notify, switchingKey])
+  }, [bridgeState, connection, info?.host?.name, notify, refreshOverview, switchingKey, t])
 
   const startNewChat = useCallback(() => {
     setSelectedSession(null)
@@ -469,7 +502,7 @@ export default function App() {
     setNewChatSignal((value) => value + 1)
   }, [])
 
-  const activeCount = overview?.sessions.filter((item) => item.running && !item.parentSessionId).length ?? 0
+  const activeCount = bridgeState === 'online' ? overview?.sessions.filter((item) => item.running && !item.parentSessionId).length ?? 0 : 0
   const host = info?.host || overview?.host
 
   return (
@@ -520,6 +553,8 @@ export default function App() {
               <DeviceScreen
                 connection={connection}
                 info={info}
+                online={bridgeState === 'online'}
+                latencyMs={latencyMs}
                 onRefresh={refreshOverview}
                 onSwitchBase={handleSwitchBase}
                 onToast={notify}
@@ -528,6 +563,9 @@ export default function App() {
               <SettingsScreen
                 connection={connection}
                 info={info}
+                online={bridgeState === 'online'}
+                checking={bridgeState === 'checking'}
+                latencyMs={latencyMs}
                 theme={theme.preference}
                 onTheme={theme.setPreference}
                 onRefresh={refreshOverview}
@@ -539,6 +577,8 @@ export default function App() {
               <AboutScreen
                 connection={connection}
                 info={info}
+                online={bridgeState === 'online'}
+                latencyMs={latencyMs}
                 onToast={notify}
               />
             )}
@@ -548,7 +588,10 @@ export default function App() {
             onTab={setTab}
             onDeskPill={() => setDeviceSwitcherOpen(true)}
             activeCount={activeCount}
-            hostName={host?.name}
+            hostName={host?.name || connection?.hostName}
+            online={bridgeState === 'online'}
+            checking={bridgeState === 'checking'}
+            latencyMs={latencyMs}
             onRefresh={() => void refreshFromHome()}
             refreshing={refreshing}
           />
@@ -559,6 +602,8 @@ export default function App() {
         devices={devices}
         active={connection}
         info={info}
+        online={bridgeState === 'online'}
+        latencyMs={latencyMs}
         switchingKey={switchingKey}
         onClose={() => { if (!switchingKey) setDeviceSwitcherOpen(false) }}
         onSwitch={(target) => void handleSwitchDevice(target)}

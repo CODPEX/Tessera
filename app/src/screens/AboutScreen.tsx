@@ -11,6 +11,8 @@ import { AccentTitle, IconButton } from '../components/ui'
 interface AboutScreenProps {
   connection: Connection
   info: BridgeInfo | null
+  online?: boolean
+  latencyMs?: number | null
   onToast: (text: string, tone?: 'default' | 'success' | 'error') => void
 }
 
@@ -21,11 +23,11 @@ const CAPABILITIES = [
   { icon: 'globe' as const, zh: '远程连接', en: 'Remote access', zhText: '同一 Wi-Fi 下直连，或经 HTTPS 隧道从移动网络访问。', enText: 'Connect on trusted Wi-Fi or through an HTTPS tunnel from anywhere.' },
 ]
 
-export function AboutScreen({ connection, info, onToast }: AboutScreenProps) {
+export function AboutScreen({ connection, info, online = true, latencyMs = null, onToast }: AboutScreenProps) {
   const t = useTr()
   const [scrolled, setScrolled] = useState(false)
   const host = info?.host
-  const hostDisplay = hostName(host?.name || connection.deviceName || '') || t('这台电脑', 'This computer')
+  const hostDisplay = hostName(host?.name || connection.hostName || '') || t('这台电脑', 'This computer')
   const bridgeVersion = host?.bridgeVersion || BRIDGE_PROTOCOL
   const platform = host?.platform ? platformLabel(host.platform, true) : '桌面端'
   const isRemote = /^https:/i.test(connection.base)
@@ -70,7 +72,7 @@ export function AboutScreen({ connection, info, onToast }: AboutScreenProps) {
               <small>{t('已连接的桌面', 'Connected desktop')}</small>
               <strong>{hostDisplay}</strong>
             </div>
-            <span className="about-identity__status"><i />{t('在线', 'Online')}</span>
+            <span className={cn('about-identity__status', !online && 'is-offline')}><i />{online ? t(`在线${latencyMs != null ? ` · ${latencyMs} ms` : ''}`, `Online${latencyMs != null ? ` · ${latencyMs} ms` : ''}`) : t('离线', 'Offline')}</span>
           </div>
           <div className="about-identity__facts">
             <div><small>{t('手机端', 'Phone')}</small><strong>v{APP_VERSION}</strong></div>

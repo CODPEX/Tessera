@@ -10,6 +10,8 @@ import { AccentTitle, CapsuleButton, CapsulePill, IconButton, Sheet, Spinner } f
 interface DeviceScreenProps {
   connection: Connection
   info: BridgeInfo | null
+  online?: boolean
+  latencyMs?: number | null
   onRefresh: () => Promise<void>
   onSwitchBase: (base: string) => Promise<void>
   onToast: (text: string, tone?: 'default' | 'success' | 'error') => void
@@ -22,7 +24,7 @@ const TUNNEL_MODES: Array<{ id: RemoteAccessConfig['mode']; zh: string; en: stri
   { id: 'external', zh: '自有 HTTPS', en: 'Custom HTTPS', zhCopy: '填写 FRP、ZeroNews 或反代地址。', enCopy: 'Use FRP, ZeroNews, or your reverse proxy.' },
 ]
 
-export function DeviceScreen({ connection, info, onRefresh, onSwitchBase, onToast }: DeviceScreenProps) {
+export function DeviceScreen({ connection, info, online = true, latencyMs = null, onRefresh, onSwitchBase, onToast }: DeviceScreenProps) {
   const t = useTr()
   const { language } = useLanguage()
   const [devices, setDevices] = useState<Device[]>([])
@@ -65,7 +67,7 @@ export function DeviceScreen({ connection, info, onRefresh, onSwitchBase, onToas
 
   const host = info?.host
   const remote = host?.remote
-  const hostDisplay = hostName(host?.name || connection.deviceName || '') || t('你的桌面', 'Your desktop')
+  const hostDisplay = hostName(host?.name || connection.hostName || '') || t('你的桌面', 'Your desktop')
   const address = normalizeBase(connection.base).replace(/^https?:\/\//, '')
   const currentId = currentDeviceId || info?.device?.id || ''
   const remoteUrl = remote?.active && remote.publicUrl ? normalizeBase(remote.publicUrl) : ''
@@ -230,7 +232,10 @@ export function DeviceScreen({ connection, info, onRefresh, onSwitchBase, onToas
               <Icon name="monitor" size={32} strokeWidth={1.45} />
             </div>
             <div className="desk-card__identity">
-              <div className="desk-card__online"><span className="status-dot status-dot--live" />{t('在线 · 桥接正常', 'Online · Bridge healthy')}</div>
+              <div className={cn('desk-card__online', !online && 'is-offline')}>
+                <span className={cn('status-dot', online ? 'status-dot--live' : 'status-dot--idle')} />
+                {online ? t(`在线${latencyMs != null ? ` · ${latencyMs} ms` : ''}`, `Online${latencyMs != null ? ` · ${latencyMs} ms` : ''}`) : t('离线 · 等待重连', 'Offline · Waiting to reconnect')}
+              </div>
               <h2><AccentTitle text={hostDisplay} accent={hostDisplay} /></h2>
               <p>{platformLabel(host?.platform, true)}<span>·</span>{host?.bridgeVersion ? `Tessera Bridge ${host.bridgeVersion}` : t('DSH 远程桥接', 'DSH remote bridge')}</p>
             </div>
@@ -370,7 +375,7 @@ export function DeviceScreen({ connection, info, onRefresh, onSwitchBase, onToas
                   </div>
                   <div className="authorized-device__info">
                     <div className="authorized-device__name">{device.name}{current && <CapsulePill tone="violet" className="authorized-device__pill">{t('此设备', 'This device')}</CapsulePill>}</div>
-                    <div className="authorized-device__meta">{platformLabel(device.platform)}<span>·</span>{current ? t('当前在线', 'Online now') : device.lastSeenAt ? t(`${relativeTime(device.lastSeenAt)}活跃`, `Active ${relativeTime(device.lastSeenAt, 'en')}`) : t('历史设备', 'Previous device')}</div>
+                    <div className="authorized-device__meta">{platformLabel(device.platform)}<span>·</span>{current ? t('本机设备', 'This phone') : device.lastSeenAt ? t(`${relativeTime(device.lastSeenAt)}活跃`, `Active ${relativeTime(device.lastSeenAt, 'en')}`) : t('历史设备', 'Previous device')}</div>
                   </div>
                   {!current && (
                     <IconButton icon="trash" label={t(`移除 ${device.name}`, `Remove ${device.name}`)} size="sm" tone="danger" className="authorized-device__remove" onClick={() => setRevokeTarget(device)} />

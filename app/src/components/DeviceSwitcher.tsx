@@ -35,6 +35,9 @@ export function DeviceSwitcher({
   devices,
   active,
   info,
+  online = true,
+  checking = false,
+  latencyMs = null,
   switchingKey,
   onClose,
   onSwitch,
@@ -45,6 +48,9 @@ export function DeviceSwitcher({
   devices: Connection[]
   active: Connection | null
   info: BridgeInfo | null
+  online?: boolean
+  checking?: boolean
+  latencyMs?: number | null
   switchingKey: string | null
   onClose: () => void
   onSwitch: (target: Connection) => void
@@ -53,6 +59,7 @@ export function DeviceSwitcher({
 }) {
   const t = useTr()
   const activeKey = active ? connectionKey(active) : ''
+  const activeStatus = checking ? t('检测中', 'Checking') : !online ? t('当前离线', 'Offline') : latencyMs != null ? t(`在线 · ${latencyMs} ms`, `Online · ${latencyMs} ms`) : t('在线', 'Online')
   const titleOf = (device: Connection, index: number) => {
     if (active && connectionKey(device) === activeKey) return info?.host?.name?.trim() || device.hostName?.trim() || t('我的桌面', 'My desktop')
     return device.hostName?.trim() || t(`已配对的桌面 ${String(index + 1).padStart(2, '0')}`, `Paired desktop ${String(index + 1).padStart(2, '0')}`)
@@ -78,10 +85,10 @@ export function DeviceSwitcher({
               key={key}
               type="button"
               role="listitem"
-              className={cn('device-switcher__row', current && 'is-active', busy && 'is-switching')}
+              className={cn('device-switcher__row', current && 'is-active', current && !online && !checking && 'is-offline', busy && 'is-switching')}
               disabled={Boolean(switchingKey)}
               aria-current={current ? 'true' : undefined}
-              aria-label={current ? t(`${name}，当前设备`, `${name}, current device`) : t(`切换到 ${name}`, `Switch to ${name}`)}
+              aria-label={current ? t(`${name}，${activeStatus}`, `${name}, ${activeStatus}`) : t(`切换到 ${name}`, `Switch to ${name}`)}
               onClick={() => onSwitch(device)}
             >
               <span className="device-switcher__icon" aria-hidden="true">
@@ -91,7 +98,7 @@ export function DeviceSwitcher({
               <span className="device-switcher__text">
                 <span className="device-switcher__name">
                   <strong>{name}</strong>
-                  {current && <em>{t('当前连接', 'Connected')}</em>}
+                  {current && <em className={cn(!online && !checking && 'is-offline')}>{activeStatus}</em>}
                 </span>
                 <small className="device-switcher__endpoint">
                   <Icon name={privateEndpoint ? 'wifi' : 'globe'} size={11} />

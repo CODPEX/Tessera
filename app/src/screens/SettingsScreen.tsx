@@ -17,6 +17,9 @@ const THEMES: Array<{ value: ThemePreference; label: Record<UiLanguage, string>;
 interface SettingsScreenProps {
   connection: Connection
   info: BridgeInfo | null
+  online?: boolean
+  checking?: boolean
+  latencyMs?: number | null
   theme: ThemePreference
   onTheme: (theme: ThemePreference) => void
   onRefresh: () => Promise<void>
@@ -25,7 +28,7 @@ interface SettingsScreenProps {
   onToast: (text: string, tone?: 'default' | 'success' | 'error') => void
 }
 
-export function SettingsScreen({ connection, info, theme, onTheme, onRefresh, onOpenDevice, onDisconnect, onToast }: SettingsScreenProps) {
+export function SettingsScreen({ connection, info, online = true, checking = false, latencyMs = null, theme, onTheme, onRefresh, onOpenDevice, onDisconnect, onToast }: SettingsScreenProps) {
   const t = useTr()
   const { language, setLanguage } = useLanguage()
   const [scrolled, setScrolled] = useState(false)
@@ -34,12 +37,13 @@ export function SettingsScreen({ connection, info, theme, onTheme, onRefresh, on
   const [disconnecting, setDisconnecting] = useState(false)
 
   const host = info?.host
-  const hostDisplay = hostName(host?.name || connection.deviceName || '') || t('你的桌面', 'Your desktop')
+  const hostDisplay = hostName(host?.name || connection.hostName || '') || t('你的桌面', 'Your desktop')
   const address = normalizeBase(connection.base).replace(/^https?:\/\//, '')
   const currentTheme = THEMES.find((item) => item.value === theme) || THEMES[0]
   const bridgeVersion = host?.bridgeVersion || BRIDGE_PROTOCOL
   const isRemote = /^https:/i.test(connection.base)
   const entryMode = isRemote ? t('HTTPS 公网入口', 'HTTPS public entry') : t('局域网直连', 'LAN direct')
+  const bridgeStatus = checking ? t('检测中', 'Checking') : !online ? t('离线', 'Offline') : t(`在线${latencyMs != null ? ` · ${latencyMs} ms` : ''}`, `Online${latencyMs != null ? ` · ${latencyMs} ms` : ''}`)
 
   const sync = async () => {
     if (syncing) return
@@ -148,7 +152,7 @@ export function SettingsScreen({ connection, info, theme, onTheme, onRefresh, on
           <div className="settings-list glass">
             <button type="button" className="settings-row" onClick={() => void copyAddress()}>
               <span className="settings-row__icon settings-row__icon--violet"><Icon name="monitor" size={18} /></span>
-              <span className="settings-row__text"><strong>{hostDisplay}</strong><small>{t('当前入口', 'Current entry')} · {address} · {t('点击复制', 'Tap to copy')}</small></span>
+              <span className="settings-row__text"><strong>{hostDisplay}</strong><small>{bridgeStatus} · {address} · {t('点击复制', 'Tap to copy')}</small></span>
               <Icon name="copy" size={16} />
             </button>
             <div className="settings-list__divider" />

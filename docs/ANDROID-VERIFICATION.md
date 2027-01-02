@@ -10,8 +10,9 @@
 - 非 OOBE 标题尾词与设备名称不再使用渐变；标题前文与强调片段合并为同一个连续文本行，消除 Flex 容器 `gap` 造成的额外空隙，“能做 什么”与设备标题实测片段间距均为 `0px`。设备摘要卡移除蓝色横幅、旋转环与信号装饰，改为浅色图标、单层信息与复制行。
 - 应用内新增持久化语言上下文：设置页可直接切换简体中文 / English，首页、会话、设备、隧道、设置、关于和通用错误提示同步切换。设置页重构为紧凑主题分段控件、独立语言下拉框、连接与设备入口、应用诊断和危险操作分组；“查看连接指南”入口已彻底删除。
 - 语言、隧道协议等 `<select>` 统一为圆角玻璃控件，移除原生拉伸箭头并加入独立箭头底座、焦点环、悬停与按压反馈。DSH 插件面板同步改为轻蓝圆角分组、状态卡、配对区与隧道表单，并按桌面浏览器语言自动显示中文或英文。
+- 连接状态引入 `checking / online / offline` 三态并保留缓存桌面名：桥接不可达时底部胶囊、切换面板、设备页和设置页统一显示“桌面名 · 离线”，在线时显示实测 `ms`；实际断开后不再残留“手机在线”或底部在线胶囊。
 - 本地 Android 15 x86_64 模拟器覆盖安装最终签名 universal APK，清除 `com.codpex.tessera` 测试数据后冷启动：竖屏实际呈现简化大地球 Logo 与语言下拉框；切换到 English 后标题两行清晰无裁切；点击 Next 正常进入英文用户隐私协议，`CODPEX`、修订日期与滚动解锁按钮均在原生 WebView 中正确显示。
-- 本轮最终产物：`Tessera-0.11.0-android-universal.apk`，59,526,770 B，APK Signature Scheme v2 + v3；SHA-256 `5ddd10e4c28a6ced933aeb22f1cafe774c1e3d07646325c0b3c4ee4872aeceba`。Bridge 插件包 `dsh-tessera-bridge-0.4.0.tgz`，19,364,328 B；SHA-256 `9abce3556fd1833f4b2a7378d2e23389ef3b5ebfd1d00a7d30c57a5158035a3e`。
+- 本轮最终产物：`Tessera-0.11.0-android-universal.apk`，59,526,770 B，APK Signature Scheme v2 + v3；SHA-256 `162029ac21fcf4dd3a0190048384e908653b3431e99d645dd62a8d1dd59ea8ca`。Bridge 插件包 `dsh-tessera-bridge-0.4.0.tgz`，19,364,328 B；SHA-256 `9abce3556fd1833f4b2a7378d2e23389ef3b5ebfd1d00a7d30c57a5158035a3e`。
 
 ## 本轮 · iOS 会话改版与 DSH 内嵌面板（Android 15 x86_64）
 
